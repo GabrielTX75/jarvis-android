@@ -450,7 +450,7 @@ class DesktopControlWindow:
 
         if not self._confirm(
             "Encerrar processo",
-            f"Solicitar encerramento normal de {identity.name} (PID {identity.pid})?\n"
+            f"Solicitar encerramento de {identity.name} (PID {identity.pid})?\n"
             "O JARVIS vai conferir novamente a identidade antes da ação. "
             "Isso pode fazer você perder alterações não salvas."
         ):
