@@ -253,6 +253,9 @@ class GameAgent:
                 self.last_reason = plan["reason"]
                 if plan["reason"]:
                     self.on_status("JARVIS GAMING: " + plan["reason"])
+                if not plan["actions"] and not plan["done"]:
+                    self.on_status("JARVIS GAMING: nenhuma ação segura foi proposta; sessão pausada para orientação do usuário.")
+                    break
                 execute_actions(plan["actions"], size, self.controller, self.stop_event)
                 if plan["done"] or any(a["type"] == "stop" for a in plan["actions"]):
                     break
