@@ -217,3 +217,31 @@ O módulo **JARVIS Deploy** reúne comandos por voz/texto para validar ferrament
 
 ### Validação
 Os testes unitários cobrem validação de caminhos, empacotamento estático sem executar scripts, verificação da existência do APK, ausência de CLI e comandos de publicação sem shell. O build/teste do Windows deve ser confirmado no GitHub Actions antes de considerar esta integração validada.
+
+
+## JARVIS Gaming — agente visual experimental
+
+O JARVIS EXE inclui uma primeira arquitetura experimental para controlar jogos autorizados pelo usuário, usando capturas da tela, planejamento multimodal e ações curtas de teclado/mouse.
+
+### Preparação e comandos
+1. Abra **Ferramentas → JARVIS Gaming — jogos autorizados** (ou diga “JARVIS, cadastrar jogo NOME”).
+2. Escolha o executável .exe do jogo e confirme a autorização.
+3. Configure uma das opções de visão: chave Gemini no Cofre de APIs; ou marque “Usar somente IA local” e informe um modelo multimodal do Ollama (por exemplo, um modelo da família LLaVA/Qwen-VL que esteja instalado e aceite imagens).
+4. Diga “JARVIS, jogar NOME” ou “JARVIS, entre no NOME, [objetivo]”. Para interromper, diga “JARVIS, parar jogo”.
+
+### Como funciona
+- Captura a tela visível em memória, reduz a imagem e envia para o modelo multimodal selecionado.
+- Mantém um contexto curto das decisões recentes durante a sessão e usa o objetivo falado pelo usuário como orientação.
+- Converte a resposta em um plano JSON validado, com limite de ações por quadro, teclas permitidas, coordenadas normalizadas, duração máxima de pressionamento e liberação de teclas/botões mesmo quando a sessão é interrompida.
+- O perfil **Pessoal** permite o controle após confirmação. O perfil **Escola** bloqueia o módulo.
+- A sessão é limitada a jogos single-player/offline ou ambientes privados em que automação seja permitida. Não usar em partidas competitivas, jogos com anti-cheat ou serviços que proíbam bots.
+
+### Limites importantes
+- **Experimental não significa profissional:** o agente ainda não demonstrou desempenho de speedrunner nem consegue garantir que zere um jogo. A qualidade depende do modelo multimodal, da resolução, da interface, dos controles e do jogo.
+- Não existe compatibilidade comprovada com todos os jogos. Teclas personalizadas, controles/gamepads, menus específicos, jogos com câmera complexa e tarefas longas podem exigir adaptadores e especialistas por título.
+- O modelo atual não treina um agente de jogo persistente nem aprende automaticamente um catálogo inteiro de jogos. Ele usa visão e contexto curto durante cada sessão; memória de longo prazo, treinamento e benchmarks por jogo ainda são trabalho futuro.
+- A captura da tela pode conter outras janelas e informações privadas. No modo Gemini, a imagem é enviada ao serviço do Google; no modo local, permanece no Ollama em localhost. A confirmação aparece antes de iniciar a sessão.
+- O JARVIS abre o executável escolhido, mas launchers podem exigir login, seleção de perfil ou confirmação manual. O usuário pode assumir o controle e interromper a sessão dizendo “parar jogo” ou usando o botão de parada no painel Gaming.
+- Não há teste visual real em Windows nesta etapa. O funcionamento do loop, dos modelos de visão, do controle de tela e do desempenho precisa ser validado em um PC com os jogos e modelos instalados.
+
+O objetivo de longo prazo é evoluir para especialistas por gênero/título, estratégias verificadas, memória de partidas, avaliação de desempenho e treinamento em ambientes autorizados. Não declarar “nível pro player” até existir benchmark repetível por jogo.
