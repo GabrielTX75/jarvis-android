@@ -95,13 +95,14 @@ def capture_frame_jpeg(max_width=1280, quality=65):
     try:
         from PIL import Image
         shot = pyautogui.screenshot()
+        screen_size = shot.size
         if shot.width > max_width:
             height = max(1, int(shot.height * max_width / shot.width))
             shot = shot.resize((max_width, height), Image.Resampling.LANCZOS)
         import io
         output = io.BytesIO()
         shot.convert("RGB").save(output, format="JPEG", quality=quality, optimize=True)
-        return output.getvalue(), shot.size
+        return output.getvalue(), screen_size
     except Exception as exc:
         raise GameAgentError("Não foi possível capturar a tela: " + type(exc).__name__) from None
 
