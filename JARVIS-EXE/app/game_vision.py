@@ -14,7 +14,8 @@ GAME_SYSTEM = (
     "the actual game objective, survival, efficient progression and precise control. "
     "Do not claim actions happened unless visible in a later frame. Output ONLY JSON "
     "with keys reason, done and actions. actions must be a list of at most 6 items. "
-    "Allowed actions: {type:'press',key:'valid keyboard key',seconds:0.05..1.5}; "
+    "Allowed keys: w,a,s,d,space,shift,ctrl,alt,e,q,f,r,t,g,h,y,u,o,p,n,0,1,2,3,4,5,6,7,8,9,enter,esc,tab,up,down,left,right,i,j,k,l,c,x,z,v,b,m,backspace,home,end,pageup,pagedown,insert,f1-f12. "
+    "Allowed actions: {type:'press',key:'one allowed key',seconds:0.05..1.5}; "
     "{type:'click',x:0..1,y:0..1,button:'left|right'}; "
     "{type:'hold_mouse',button:'left|right',seconds:0.05..1.5}; "
     "{type:'scroll',amount:-5..5}; {type:'move',x:0..1,y:0..1}; "
@@ -50,6 +51,17 @@ def build_game_planner(*, prefer_local=False, local_model="llava",
             raise ApiServiceError("A visão local só pode usar Ollama em localhost.")
         if not local_model or len(local_model) > 100:
             raise ApiServiceError("Informe um modelo local com suporte a imagens.")
+        try:
+            tags = _request(endpoint + "/api/tags", timeout=5)
+        except Exception:
+            raise ApiServiceError("O Ollama não respondeu em localhost. Inicie o serviço e confira o modelo multimodal.") from None
+        available = {
+            str(item.get("name", "")).strip()
+            for item in (tags.get("models", []) if isinstance(tags, dict) else [])
+            if isinstance(item, dict)
+        }
+        if local_model not in available:
+            raise ApiServiceError("O modelo multimodal '" + local_model + "' não está instalado no Ollama. Nenhum download foi iniciado.")
         def local_planner(frame_bytes, step):
             image = base64.b64encode(frame_bytes).decode("ascii")
             data = _request(
