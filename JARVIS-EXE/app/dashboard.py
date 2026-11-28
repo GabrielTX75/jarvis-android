@@ -170,7 +170,7 @@ class JarvisApp:
             "local_model": data.get("local_model", "llama3.2:3b"),
             "game_local_vision_model": data.get("game_local_vision_model", "llava:latest"),
             "game_vision_model": data.get("game_vision_model", "gemini-2.5-flash"),
-            "authorized_games": data.get("authorized_games", {}),
+            "authorized_games": data.get("authorized_games", {}) if isinstance(data.get("authorized_games", {}), dict) else {},
             "prefer_local": bool(data.get("prefer_local", False)),
             "api_key": keyring.get_password("JARVIS", "api_key") or "",
             "location_label": data.get("location_label", ""),
