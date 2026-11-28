@@ -25,6 +25,14 @@ class GameAgentTests(unittest.TestCase):
         with self.assertRaises(GameAgentError):
             parse_action_plan('{"actions":[{"type":"click","x":1.5,"y":0.2}]}')
 
+    def test_rejects_unapproved_action_fields(self):
+        with self.assertRaises(GameAgentError):
+            parse_action_plan('{"actions":[{"type":"press","key":"w","seconds":0.2,"command":"not allowed"}]}')
+
+    def test_rejects_non_boolean_done_flag(self):
+        with self.assertRaises(GameAgentError):
+            parse_action_plan('{"done":"yes","actions":[]}')
+
     def test_rejects_unknown_action_type(self):
         with self.assertRaises(GameAgentError):
             parse_action_plan('{"actions":[{"type":"shell","command":"x"}]}')
