@@ -233,6 +233,7 @@ O JARVIS EXE inclui uma primeira arquitetura experimental para controlar jogos a
 - Captura a tela visível em memória, reduz a imagem e envia para o modelo multimodal selecionado.
 - Mantém um contexto curto das decisões recentes durante a sessão e usa o objetivo falado pelo usuário como orientação.
 - Converte a resposta em um plano JSON validado, com limite de ações por quadro, teclas permitidas, coordenadas normalizadas, duração máxima de pressionamento e liberação de teclas/botões mesmo quando a sessão é interrompida.
+- Cada sessão tem limite de 120 análises visuais para conter consumo de cota/custos; cada análise ainda pode levar vários segundos.
 - O perfil **Pessoal** permite o controle após confirmação. O perfil **Escola** bloqueia o módulo.
 - A sessão é limitada a jogos single-player/offline ou ambientes privados em que automação seja permitida. Não usar em partidas competitivas, jogos com anti-cheat ou serviços que proíbam bots.
 
