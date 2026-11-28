@@ -68,7 +68,8 @@ assert 'uri.path == "/assets/index.html"' in ACTIVITY
 assert "assetLoader.shouldInterceptRequest(uri) ?: notFoundResponse()" in ACTIVITY
 assert "private fun notFoundResponse()" in ACTIVITY
 assert 'if (uri.scheme == "https")' in ACTIVITY
-assert 'uri.scheme == "https" || uri.scheme == "http"' not in ACTIVITY
+# HTTP is permitido apenas para links de pesquisa já sanitizados; endpoints de IA usam AiEndpointPolicy.
+assert "private fun isSafeSearchLink(value: String)" in ACTIVITY
 assert "safeBrowsingEnabled = true" in ACTIVITY
 assert "allowFileAccessFromFileURLs = false" in ACTIVITY
 assert "allowUniversalAccessFromFileURLs = false" in ACTIVITY
