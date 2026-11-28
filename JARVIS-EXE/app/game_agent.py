@@ -33,6 +33,10 @@ class GameAgentError(RuntimeError):
     pass
 
 
+def game_control_available():
+    return pyautogui is not None
+
+
 def _extract_json(raw):
     text = str(raw or "").strip()
     text = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", text, flags=re.I)
