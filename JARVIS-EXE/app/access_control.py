@@ -48,7 +48,7 @@ class AccessController:
                 "launch_app", "workspace_read", "workspace_write",
                 "workspace_open", "capture_screen", "audit_folder",
                 "run_project_task", "browser", "desktop_control",
-                "mouse_keyboard", "process_terminate", "system_settings",
+                "mouse_keyboard", "process_terminate", "system_settings", "game_control",
                 "install_dependency", "install_software", "publish_project",
             }
 
