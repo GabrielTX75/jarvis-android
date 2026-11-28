@@ -371,7 +371,7 @@ object Acoes {
     }
 
     private fun lembrar(ctx: Context, texto: String): String {
-        val limpo = texto.trim().take(200)
+        val limpo = texto.trim().take(MemoryFactsPolicy.MAX_FACT_LENGTH)
         if (limpo.isEmpty()) return "O que o senhor quer que eu lembre?"
         return if (JarvisMemoryStore.add(ctx, limpo)) {
             "Guardado, senhor."

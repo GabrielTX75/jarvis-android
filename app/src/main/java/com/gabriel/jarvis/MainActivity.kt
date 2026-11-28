@@ -74,7 +74,8 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
         private const val APP_HOST = "appassets.androidplatform.net"
         private const val APP_URL = "https://appassets.androidplatform.net/assets/index.html"
         private val SECRET_NAMES = setOf("busca_url", "busca_token", "ai_key", "groq_key", "gemini_key", "tavily_key", "brapi_key", "pin_hash", "picovoice_key")
-        private val JS_READABLE_SECRET_NAMES = setOf("busca_url", "pin_hash")
+        private val JS_READABLE_SECRET_NAMES = setOf("busca_url")
+        private val JS_WRITABLE_SECRET_NAMES = SECRET_NAMES - "pin_hash"
     }
 
     private val secretPrefs by lazy {
@@ -268,13 +269,131 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
             }
         }
         @JavascriptInterface fun getSecret(name: String): String {
-            // Somente URL de busca e hash do PIN são lidos pela interface; tokens e chaves ficam no Kotlin.
+            // Somente a URL de busca é legível pela interface; hashes, tokens e chaves ficam no Kotlin.
             if (name !in SECRET_NAMES || name !in JS_READABLE_SECRET_NAMES) return ""
             return try { secretPrefs.getString(name, "") ?: "" } catch (e: Exception) { "" }
         }
         @JavascriptInterface fun hasSecret(name: String): Boolean {
             if (name !in SECRET_NAMES) return false
             return try { !secretPrefs.getString(name, "").isNullOrBlank() } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface fun createVaultPin(pin: String): Boolean {
+            if (pin.length !in 3..128) return false
+            val existing = try { secretPrefs.getString("pin_hash", "") ?: "" } catch (_: Exception) { return false }
+            if (existing.isNotBlank()) return false
+            val encoded = VaultPinVerifier.createHash(pin) ?: return false
+            return try { secretPrefs.edit().putString("pin_hash", encoded).commit() } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface fun verifyVaultPin(pin: String): Boolean {
+            val encoded = try { secretPrefs.getString("pin_hash", "") ?: "" } catch (_: Exception) { return false }
+            return VaultPinVerifier.verify(pin, encoded)
+        }
+
+        @JavascriptInterface fun getMemoryFacts(): String = try {
+            val array = JSONArray()
+            JarvisMemoryStore.entries(this@MainActivity).forEach { entry ->
+                array.put(JSONObject().put("text", entry.text).put("createdAt", entry.createdAt))
+            }
+            array.toString()
+        } catch (_: Exception) {
+            "[]"
+        }
+
+        @JavascriptInterface fun importLegacyMemory(factsJson: String): Boolean {
+            val entries = parseMemoryEntries(factsJson) ?: return false
+            return JarvisMemoryStore.importUiLegacy(this@MainActivity, entries)
+        }
+
+        @JavascriptInterface fun addMemoryFact(text: String): Boolean {
+            if (text.length > MemoryFactsPolicy.MAX_FACT_LENGTH) return false
+            return JarvisMemoryStore.add(this@MainActivity, text)
+        }
+
+        @JavascriptInterface fun removeMemoryFact(text: String, requestId: String) {
+            if (text.isBlank() || text.length > MemoryFactsPolicy.MAX_FACT_LENGTH) {
+                actionResult(requestId, false, "Memória inválida.")
+                return
+            }
+            runOnUiThread {
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Excluir memória?")
+                    .setMessage("Deseja excluir esta memória do armazenamento protegido?")
+                    .setNegativeButton("Cancelar") { _, _ -> actionResult(requestId, false, "Exclusão cancelada.") }
+                    .setPositiveButton("Excluir") { _, _ ->
+                        val ok = JarvisMemoryStore.remove(this@MainActivity, text)
+                        actionResult(requestId, ok, if (ok) "Memória excluída." else "Não foi possível confirmar a exclusão.")
+                    }
+                    .setOnCancelListener { actionResult(requestId, false, "Exclusão cancelada.") }
+                    .show()
+            }
+        }
+
+        @JavascriptInterface fun clearMemoryFacts(ignored: String, requestId: String) {
+            if (JarvisMemoryStore.facts(this@MainActivity).isEmpty()) {
+                actionResult(requestId, false, "Não há memórias para apagar.")
+                return
+            }
+            runOnUiThread {
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Apagar todas as memórias?")
+                    .setMessage("Esta ação remove os fatos salvos no armazenamento protegido.")
+                    .setNegativeButton("Cancelar") { _, _ -> actionResult(requestId, false, "Exclusão cancelada.") }
+                    .setPositiveButton("Apagar") { _, _ ->
+                        val ok = JarvisMemoryStore.clear(this@MainActivity)
+                        actionResult(requestId, ok, if (ok) "Memórias apagadas." else "Não foi possível confirmar a exclusão.")
+                    }
+                    .setOnCancelListener { actionResult(requestId, false, "Exclusão cancelada.") }
+                    .show()
+            }
+        }
+
+        @JavascriptInterface fun replaceMemoryFacts(factsJson: String, requestId: String) {
+            val entries = parseMemoryEntries(factsJson)
+            if (entries == null) {
+                actionResult(requestId, false, "O backup de memórias é inválido.")
+                return
+            }
+            runOnUiThread {
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Substituir memórias?")
+                    .setMessage("As memórias protegidas atuais serão substituídas pelas memórias deste backup.")
+                    .setNegativeButton("Cancelar") { _, _ -> actionResult(requestId, false, "Restauração cancelada.") }
+                    .setPositiveButton("Substituir") { _, _ ->
+                        val ok = JarvisMemoryStore.replace(this@MainActivity, entries)
+                        actionResult(requestId, ok, if (ok) "Memórias restauradas." else "Não foi possível restaurar as memórias.")
+                    }
+                    .setOnCancelListener { actionResult(requestId, false, "Restauração cancelada.") }
+                    .show()
+            }
+        }
+
+        private fun parseMemoryEntries(json: String): List<MemoryFactEntry>? {
+            if (json.length > 64 * 1024) return null
+            return try {
+                val array = JSONArray(json)
+                if (array.length() > MemoryFactsPolicy.MAX_FACTS) return null
+                val now = System.currentTimeMillis()
+                val entries = ArrayList<MemoryFactEntry>(array.length())
+                for (index in 0 until array.length()) {
+                    when (val value = array.opt(index)) {
+                        is JSONObject -> {
+                            val text = value.opt("text") as? String ?: return null
+                            if (text.length > MemoryFactsPolicy.MAX_FACT_LENGTH) return null
+                            entries.add(MemoryFactEntry(text, value.optLong("createdAt", now)))
+                        }
+                        is String -> {
+                            if (value.length > MemoryFactsPolicy.MAX_FACT_LENGTH) return null
+                            entries.add(MemoryFactEntry(value, now))
+                        }
+                        else -> return null
+                    }
+                }
+                MemoryFactsPolicy.normalizeEntries(entries)
+            } catch (_: Exception) {
+                null
+            }
         }
         @JavascriptInterface fun requestAI(messagesJson: String, requestId: String) {
             submitAiRequest(messagesJson, requestId)
@@ -429,7 +548,7 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
         @JavascriptInterface fun clearSecrets(): Boolean =
             try { secretPrefs.edit().clear().commit() } catch (e: Exception) { false }
         @JavascriptInterface fun setSecret(name: String, value: String): Boolean {
-            if (name !in SECRET_NAMES || value.length > 4000) return false
+            if (name !in JS_WRITABLE_SECRET_NAMES || value.length > 4000) return false
             return try { secretPrefs.edit().putString(name, value).commit() } catch (e: Exception) { false }
         }
 

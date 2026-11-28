@@ -2,26 +2,38 @@ package com.gabriel.jarvis
 
 import java.util.Locale
 
-/**
- * Regras de normalização da memória factual, sem dependência do Android.
- * O mesmo contrato pode ser reimplementado por outros clientes no futuro.
- */
-internal object MemoryFactsPolicy {
-    const val MAX_FACT_LENGTH = 200
-    const val MAX_FACTS = 50
+internal data class MemoryFactEntry(
+    val text: String,
+    val createdAt: Long
+)
 
-    fun normalize(facts: List<String>): List<String> {
+internal object MemoryFactsPolicy {
+    const val MAX_FACT_LENGTH = 500
+    const val MAX_FACTS = 100
+
+    fun normalizeEntries(entries: List<MemoryFactEntry>): List<MemoryFactEntry> {
         val seen = HashSet<String>()
-        val result = ArrayList<String>()
-        for (raw in facts) {
-            val value = raw.replace(Regex("\\s+"), " ").trim().take(MAX_FACT_LENGTH)
-            if (value.isNotEmpty() && seen.add(value.lowercase(Locale.ROOT))) {
-                result.add(value)
+        val result = ArrayList<MemoryFactEntry>()
+        val now = System.currentTimeMillis()
+        for (raw in entries) {
+            val value = raw.text.replace(Regex("\\s+"), " ").trim().take(MAX_FACT_LENGTH)
+            val key = value.lowercase(Locale.ROOT)
+            if (value.isNotEmpty() && seen.add(key)) {
+                result.add(MemoryFactEntry(value, raw.createdAt.takeIf { it > 0L } ?: now))
             }
         }
         return result.takeLast(MAX_FACTS)
     }
 
+    fun normalize(facts: List<String>): List<String> =
+        normalizeEntries(facts.map { MemoryFactEntry(it, 0L) }).map { it.text }
+
     fun append(existing: List<String>, newFact: String): List<String> =
         normalize(existing + newFact)
+
+    fun remove(existing: List<String>, fact: String): List<String> {
+        val target = normalize(listOf(fact)).firstOrNull()?.lowercase(Locale.ROOT)
+            ?: return normalize(existing)
+        return normalize(existing).filterNot { it.lowercase(Locale.ROOT) == target }
+    }
 }

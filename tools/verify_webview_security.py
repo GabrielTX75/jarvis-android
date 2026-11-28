@@ -73,7 +73,10 @@ assert "safeBrowsingEnabled = true" in ACTIVITY
 assert "allowFileAccessFromFileURLs = false" in ACTIVITY
 assert "allowUniversalAccessFromFileURLs = false" in ACTIVITY
 assert "setAcceptThirdPartyCookies(webView, false)" in ACTIVITY
-assert 'private val JS_READABLE_SECRET_NAMES = setOf("busca_url", "pin_hash")' in ACTIVITY
+assert 'private val JS_READABLE_SECRET_NAMES = setOf("busca_url")' in ACTIVITY
+assert "createVaultPin" in ACTIVITY and "verifyVaultPin" in ACTIVITY
+assert 'lerSegredo("pin_hash")' not in APP_JS
+assert "conferirPin(" not in APP_JS and "criarHashPin(" not in APP_JS
 assert "name !in JS_READABLE_SECRET_NAMES" in ACTIVITY, "Tokens e chaves de API não podem ser retornados ao JavaScript"
 assert "@JavascriptInterface fun requestAI(messagesJson: String, requestId: String)" in ACTIVITY
 assert "@JavascriptInterface fun searchConfigured(query: String, requestId: String)" in ACTIVITY
@@ -121,8 +124,13 @@ assert "legacy.edit().remove(FACTS_KEY).commit()" in MEMORY_STORE
 assert "JarvisMemoryStore.facts(ctx)" in ACTIONS
 assert "JarvisMemoryStore.add(ctx, limpo)" in ACTIONS
 assert "JarvisMemoryStore.clear(ctx)" in ACTIONS
-assert "keepsOnlyTheMostRecentFiftyFacts" in MEMORY_POLICY_TEST
-assert "truncatesFactsToTwoHundredCharacters" in MEMORY_POLICY_TEST
+assert "keepsOnlyTheMostRecentOneHundredFacts" in MEMORY_POLICY_TEST
+assert "truncatesFactsToFiveHundredCharacters" in MEMORY_POLICY_TEST
+assert "normalizeEntriesPreservesTimestampsForUniqueFacts" in MEMORY_POLICY_TEST
+assert "JarvisMemoryStore.importUiLegacy" in ACTIVITY
+assert "JarvisMemoryStore.remove" in ACTIVITY
+assert "JarvisMemoryStore.replace" in ACTIVITY
+assert 'localStorage.removeItem("jv_memory")' in APP_JS
 
 # Gemini e brapi: chaves vão em cabeçalhos, nunca na query string da URL de teste.
 assert "x-goog-api-key" in API_AUTH

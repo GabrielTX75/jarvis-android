@@ -5,34 +5,81 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Memória factual local do Android.
- *
- * Migra "fatos" do SharedPreferences antigo para armazenamento criptografado.
- * A cópia antiga só é removida depois que a gravação criptografada confirma sucesso.
+ * Lê o formato antigo (array de strings), migra para entradas com data e mantém
+ * os fatos no armazenamento criptografado. A cópia legada só é removida após commit.
  */
 internal object JarvisMemoryStore {
     private const val LEGACY_PREFERENCES = "jarvis_memoria"
     private const val SECURE_PREFERENCES = "jarvis_memoria_secure"
     private const val FACTS_KEY = "fatos"
+    private const val UI_MIGRATION_KEY = "ui_memory_migrated"
 
     @Synchronized
-    fun facts(context: Context): List<String> {
+    fun entries(context: Context): List<MemoryFactEntry> {
         val app = context.applicationContext
-        val secure = encryptedPreferences(app) ?: return readLegacy(app)
-        return readOrMigrate(app, secure) ?: readLegacy(app)
+        val secure = encryptedPreferences(app) ?: return readLegacyEntries(app)
+        return readOrMigrate(app, secure) ?: readLegacyEntries(app)
     }
 
     @Synchronized
+    fun facts(context: Context): List<String> = entries(context).map { it.text }
+
+    @Synchronized
     fun add(context: Context, fact: String): Boolean {
-        if (fact.isBlank()) return false
+        val clean = MemoryFactsPolicy.normalize(listOf(fact)).firstOrNull() ?: return false
         val app = context.applicationContext
         val secure = encryptedPreferences(app) ?: return false
         val current = readOrMigrate(app, secure) ?: return false
-        val updated = MemoryFactsPolicy.append(current, fact)
+        val updated = MemoryFactsPolicy.normalizeEntries(current + MemoryFactEntry(clean, System.currentTimeMillis()))
+        return write(secure, updated)
+    }
+
+    @Synchronized
+    fun remove(context: Context, fact: String): Boolean {
+        val target = MemoryFactsPolicy.normalize(listOf(fact)).firstOrNull()
+            ?.lowercase(java.util.Locale.ROOT) ?: return false
+        val app = context.applicationContext
+        val secure = encryptedPreferences(app) ?: return false
+        val current = readOrMigrate(app, secure) ?: return false
+        val updated = current.filterNot { it.text.equals(target, ignoreCase = true) }
+        if (updated.size == current.size) return false
+        return write(secure, updated)
+    }
+
+    @Synchronized
+    fun importUiLegacy(context: Context, legacyEntries: List<MemoryFactEntry>): Boolean {
+        val app = context.applicationContext
+        val secure = encryptedPreferences(app) ?: return false
+        val current = readOrMigrate(app, secure) ?: return false
+        val migrated = try { secure.getBoolean(UI_MIGRATION_KEY, false) } catch (_: Exception) { return false }
+        if (migrated) return true
+        val updated = MemoryFactsPolicy.normalizeEntries(current + legacyEntries)
         return try {
-            secure.edit().putString(FACTS_KEY, JSONArray(updated).toString()).commit()
+            secure.edit()
+                .putString(FACTS_KEY, encode(updated))
+                .putBoolean(UI_MIGRATION_KEY, true)
+                .commit()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Substituição usada somente após confirmação nativa do usuário ao restaurar um backup. */
+    @Synchronized
+    fun replace(context: Context, entries: List<MemoryFactEntry>): Boolean {
+        val app = context.applicationContext
+        val secure = encryptedPreferences(app) ?: return false
+        if (readOrMigrate(app, secure) == null) return false
+        val updated = MemoryFactsPolicy.normalizeEntries(entries)
+        return try {
+            secure.edit()
+                .putString(FACTS_KEY, encode(updated))
+                .putBoolean(UI_MIGRATION_KEY, true)
+                .commit()
         } catch (_: Exception) {
             false
         }
@@ -50,86 +97,90 @@ internal object JarvisMemoryStore {
         }
         if (!legacyCleared) return false
         return try {
-            secure.edit().remove(FACTS_KEY).commit()
+            secure.edit().remove(FACTS_KEY).putBoolean(UI_MIGRATION_KEY, true).commit()
         } catch (_: Exception) {
             false
         }
     }
 
-    /**
-     * Retorna null quando o cofre não pode ser lido ou os dados estão inválidos.
-     * Nesse caso, a cópia legada é preservada e nenhuma migração destrutiva ocorre.
-     */
-    private fun readOrMigrate(context: Context, secure: SharedPreferences): List<String>? {
-        val secureRaw = try {
-            secure.getString(FACTS_KEY, null)
-        } catch (_: Exception) {
-            return null
-        }
-
+    private fun readOrMigrate(context: Context, secure: SharedPreferences): List<MemoryFactEntry>? {
+        val secureRaw = try { secure.getString(FACTS_KEY, null) } catch (_: Exception) { return null }
         if (secureRaw != null) {
-            val secureFacts = decode(secureRaw) ?: return null
-            // Se uma execução anterior gravou o novo formato mas falhou ao limpar o antigo,
-            // a cópia legada só é removida agora que a cópia segura foi validada.
+            val secureEntries = decode(secureRaw) ?: return null
+            val normalized = MemoryFactsPolicy.normalizeEntries(secureEntries)
+            val encoded = encode(normalized)
+            val saved = secureRaw == encoded || try {
+                secure.edit().putString(FACTS_KEY, encoded).commit()
+            } catch (_: Exception) {
+                false
+            }
+            if (!saved) return normalized
             try {
                 context.getSharedPreferences(LEGACY_PREFERENCES, Context.MODE_PRIVATE)
                     .edit().remove(FACTS_KEY).commit()
             } catch (_: Exception) {
-                // A memória criptografada continua válida; a cópia antiga fica preservada.
+                // A cópia criptografada já está validada; a antiga fica preservada se a limpeza falhar.
             }
-            return secureFacts
+            return normalized
         }
 
         val legacy = context.getSharedPreferences(LEGACY_PREFERENCES, Context.MODE_PRIVATE)
-        val legacyRaw = try {
-            legacy.getString(FACTS_KEY, null)
-        } catch (_: Exception) {
-            return null
-        } ?: return emptyList()
-
-        val legacyFacts = decode(legacyRaw) ?: return null
-        val normalized = MemoryFactsPolicy.normalize(legacyFacts)
-        val saved = try {
-            secure.edit().putString(FACTS_KEY, JSONArray(normalized).toString()).commit()
-        } catch (_: Exception) {
-            false
-        }
+        val legacyRaw = try { legacy.getString(FACTS_KEY, null) } catch (_: Exception) { return null } ?: return emptyList()
+        val legacyEntries = decode(legacyRaw) ?: return null
+        val normalized = MemoryFactsPolicy.normalizeEntries(legacyEntries)
+        val saved = try { secure.edit().putString(FACTS_KEY, encode(normalized)).commit() } catch (_: Exception) { false }
         if (saved) {
-            try {
-                legacy.edit().remove(FACTS_KEY).commit()
-            } catch (_: Exception) {
-                // Não apagar nem invalidar a cópia legada quando a limpeza falhar.
+            try { legacy.edit().remove(FACTS_KEY).commit() } catch (_: Exception) {
+                // Não apagar a cópia antiga quando a limpeza falhar.
             }
         }
         return normalized
     }
 
-    private fun readLegacy(context: Context): List<String> {
+    private fun readLegacyEntries(context: Context): List<MemoryFactEntry> {
         val raw = try {
-            context.getSharedPreferences(LEGACY_PREFERENCES, Context.MODE_PRIVATE)
-                .getString(FACTS_KEY, null)
+            context.getSharedPreferences(LEGACY_PREFERENCES, Context.MODE_PRIVATE).getString(FACTS_KEY, null)
         } catch (_: Exception) {
             null
         } ?: return emptyList()
         return decode(raw) ?: emptyList()
     }
 
-    private fun decode(raw: String): List<String>? = try {
-        val array = JSONArray(raw)
-        val values = ArrayList<String>(array.length())
-        for (index in 0 until array.length()) {
-            val value = array.opt(index)
-            if (value is String) values.add(value)
+    private fun decode(raw: String): List<MemoryFactEntry>? {
+        return try {
+            val array = JSONArray(raw)
+            val now = System.currentTimeMillis()
+            val values = ArrayList<MemoryFactEntry>(array.length())
+            for (index in 0 until array.length()) {
+                when (val value = array.opt(index)) {
+                    is String -> values.add(MemoryFactEntry(value, now))
+                    is JSONObject -> {
+                        val text = value.opt("text") as? String ?: return null
+                        values.add(MemoryFactEntry(text, value.optLong("createdAt", now)))
+                    }
+                    else -> return null
+                }
+            }
+            MemoryFactsPolicy.normalizeEntries(values)
+        } catch (_: Exception) {
+            null
         }
-        MemoryFactsPolicy.normalize(values)
+    }
+
+    private fun encode(entries: List<MemoryFactEntry>): String {
+        val array = JSONArray()
+        entries.forEach { array.put(JSONObject().put("text", it.text).put("createdAt", it.createdAt)) }
+        return array.toString()
+    }
+
+    private fun write(secure: SharedPreferences, entries: List<MemoryFactEntry>): Boolean = try {
+        secure.edit().putString(FACTS_KEY, encode(entries)).commit()
     } catch (_: Exception) {
-        null
+        false
     }
 
     private fun encryptedPreferences(context: Context): SharedPreferences? = try {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
+        val masterKey = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
         EncryptedSharedPreferences.create(
             context,
             SECURE_PREFERENCES,

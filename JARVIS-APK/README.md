@@ -1,7 +1,7 @@
 # JARVIS APK — Android primeiro
 
 ## Objetivo
-Construir a primeira versão utilizável do JARVIS para Android, priorizando o Samsung Galaxy A06 e fluxos de desenvolvimento/uso pelo celular. O APK deve compartilhar identidade, conta, memória e projetos com a futura versão Windows por meio do backend comum, sem depender de um computador para uso diário.
+Construir a primeira versão utilizável do JARVIS para Android, priorizando o Samsung Galaxy A06 e fluxos de desenvolvimento/uso pelo celular. O APK mantém memória, histórico, projetos e credenciais locais por padrão. Não há sincronização automática com a futura versão Windows; a continuidade entre dispositivos ocorre por backup e restauração manual validados.
 
 ## Capacidades previstas
 - Conversa em português brasileiro por voz e texto, com interrupção, repetição da resposta, controle de velocidade/voz e estados reais (iniciando, pronto, ouvindo, transcrevendo, processando, falando, aguardando confirmação, online, offline e erro).
@@ -77,5 +77,15 @@ A interface visual foi preservada. O JavaScript agora é um arquivo local `app.j
 - A memória factual normaliza espaços, evita duplicatas sem diferenciar maiúsculas/minúsculas, limita cada fato a 200 caracteres e mantém até 50 fatos.
 - O comando `esquecer` só informa sucesso quando confirma a remoção do armazenamento legado e do armazenamento criptografado.
 - O teste de conectividade Gemini envia a chave pelo cabeçalho `x-goog-api-key`; o teste brapi usa `Authorization: Bearer` e a rota atual `/api/v2/stocks/quote`. Nenhum dos dois coloca a chave na URL; redirecionamentos são desativados nesses testes.
-- **Limitação conhecida:** a memória exibida pela interface (`jv_memory`), notas, tarefas e histórico ainda ficam em `localStorage` do WebView. Esta evolução protege apenas os fatos usados pelo comando nativo `lembrar`; a migração do restante para armazenamento nativo protegido continua pendente.
+- **Limitação conhecida:** notas, tarefas e histórico continuam em `localStorage` do WebView. A memória factual exibida na interface e usada pelos comandos passa a compartilhar o armazenamento criptografado nativo; a migração das demais coleções continua pendente.
 - Testes automatizados adicionados para as regras de normalização e cabeçalhos. A migração criptográfica ainda precisa de teste em aparelho; build/CI desta evolução aguardando execução.
+
+
+## Evolução 12 — memória unificada e PIN verificado no Android
+
+- A memória factual da interface (jv_memory) é importada uma única vez para o mesmo cofre criptografado usado pelos comandos nativos; a cópia do WebView só é removida depois que o Android confirma a migração.
+- A memória nativa preserva texto e data de criação, aceita até 100 fatos de até 500 caracteres e deduplica sem diferenciar maiúsculas/minúsculas.
+- Adicionar, listar, excluir e restaurar memórias usa o mesmo repositório nativo. Exclusões individuais, limpeza completa e substituição por backup exigem um diálogo de confirmação do Android.
+- O hash do PIN do cofre é criado e verificado em Kotlin com PBKDF2-HMAC-SHA256. A WebView recebe apenas o resultado booleano; não consegue ler o hash nem gravá-lo diretamente.
+- Notas, tarefas e histórico ainda ficam em localStorage; não estão cobertos pela criptografia da memória factual.
+- Foram adicionados testes de compatibilidade do formato PBKDF2 anterior e das regras de memória. A compilação CI e a validação física no Galaxy A06 ainda precisam ser executadas.
