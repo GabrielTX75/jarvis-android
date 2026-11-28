@@ -36,11 +36,11 @@ def build_game_planner(*, prefer_local=False, local_model="llava",
     recent_decisions = []
 
     def prompt_for(step):
-        context = "\\nDecisões recentes: " + " | ".join(recent_decisions[-5:]) if recent_decisions else ""
-        return GAME_SYSTEM + "\\nObjetivo solicitado pelo usuário: " + task + context + "\\nPasso da sessão: " + str(step) + ". Analise o quadro atual."
+        context = "\nDecisões recentes: " + " | ".join(recent_decisions[-5:]) if recent_decisions else ""
+        return GAME_SYSTEM + "\nObjetivo solicitado pelo usuário: " + task + context + "\nPasso da sessão: " + str(step) + ". Analise o quadro atual."
 
     def remember(answer):
-        recent_decisions.append(str(answer)[:350].replace("\\n", " "))
+        recent_decisions.append(str(answer)[:350].replace("\n", " "))
         del recent_decisions[:-5]
         return answer
 
@@ -60,7 +60,7 @@ def build_game_planner(*, prefer_local=False, local_model="llava",
                     "stream": False,
                     "messages": [{
                         "role": "user",
-                        "content": GAME_SYSTEM + "\nObjetivo solicitado pelo usuário: " + task + "\nPasso da sessão: " + str(step) + ". Analise o quadro atual.",
+                        "content": prompt_for(step),
                         "images": [image],
                     }],
                     "options": {"temperature": 0.15},
@@ -96,7 +96,7 @@ def build_game_planner(*, prefer_local=False, local_model="llava",
                 "contents": [{
                     "role": "user",
                     "parts": [
-                        {"text": GAME_SYSTEM + "\nPasso da sessão: " + str(step) + ". Analise o quadro atual."},
+                        {"text": prompt_for(step)},
                         {"inline_data": {"mime_type": "image/jpeg", "data": image}},
                     ],
                 }],
