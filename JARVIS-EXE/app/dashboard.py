@@ -1287,7 +1287,7 @@ class JarvisApp:
         if register:
             self._register_game(register.group(1).strip())
             return True
-        start = re.match(r"^(?:jarvis[, ]*)?(?:jogar|entre|inicie|iniciar|abra)\s+(?:(?:no|na|em|o)\s+)?(.+)$", text, re.I)
+        start = re.match(r"^(?:jarvis[, ]*)?(?:jogar|entre|inicie|iniciar)\s+(?:(?:no|na|em|o)\s+)?(.+)$", text, re.I)
         if start:
             target = start.group(1).strip()
             games = self.config.get("authorized_games", {})
