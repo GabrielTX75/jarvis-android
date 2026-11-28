@@ -28,8 +28,9 @@ GAME_SYSTEM = (
 
 def build_game_planner(*, prefer_local=False, local_model="llava",
                        gemini_key="", gemini_model="gemini-2.5-flash",
-                       local_endpoint="http://127.0.0.1:11434"):
+                       local_endpoint="http://127.0.0.1:11434", objective=""):
     """Return a planner callback(frame_bytes, step) bound to approved credentials."""
+    task = str(objective or "").strip()[:1200] or "Jogue com eficiência e descubra o objetivo visível do jogo."
     if prefer_local:
         endpoint = str(local_endpoint or "").rstrip("/")
         if not endpoint.startswith(("http://127.0.0.1", "http://localhost")):
@@ -46,7 +47,7 @@ def build_game_planner(*, prefer_local=False, local_model="llava",
                     "stream": False,
                     "messages": [{
                         "role": "user",
-                        "content": GAME_SYSTEM + "\nPasso da sessão: " + str(step) + ". Analise o quadro atual.",
+                        "content": GAME_SYSTEM + "\nObjetivo solicitado pelo usuário: " + task + "\nPasso da sessão: " + str(step) + ". Analise o quadro atual.",
                         "images": [image],
                     }],
                     "options": {"temperature": 0.15},
