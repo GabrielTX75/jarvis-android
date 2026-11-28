@@ -37,6 +37,8 @@ from money_lab import MoneyLab
 from security_lab import SecurityLab
 from internal_browser import InternalBrowser
 from desktop_control import DesktopControlWindow
+from game_agent import GameAgent, GameAgentError, game_control_available
+from game_vision import build_game_planner
 
 try:
     from winotify import Notification, audio
@@ -112,6 +114,9 @@ class JarvisApp:
         self.memory = LocalMemory(APP_DIR / "memory.json")
         self.agent_var = tk.StringVar(value="Geral")
         self.command_router = CommandRouter()
+        self.game_agent = None
+        self.game_process = None
+        self.command_router.register("games", self.try_game_command, priority=4)
         self.command_router.register("vscode", self.try_vscode_command, priority=5)
         self.command_router.register("project_tasks", self.try_project_task_command, priority=6)
         self.command_router.register("deploy", self.try_deploy_command, priority=7)
@@ -126,6 +131,7 @@ class JarvisApp:
         self.modules.register(ModuleStatus("holograms", "Hologramas 3D", ("3d", "hand_tracking"), True, "Laboratório esquemático; webcam opcional"))
         self.modules.register(ModuleStatus("security", "Segurança defensiva", ("static_audit", "event_monitoring"), True, "Auditoria local e logs fornecidos; sem contenção remota"))
         self.modules.register(ModuleStatus("deploy", "JARVIS Deploy", ("apk_build", "site_publish", "release_upload"), True, "Compilação e publicação dependem de SDKs/CLIs instalados e confirmação"))
+        self.modules.register(ModuleStatus("gaming", "JARVIS Gaming", ("game_screen_vision", "bounded_game_control"), game_control_available(), "Experimental: exige pyautogui, jogo autorizado, modelo multimodal e sessão single-player/permitida"))
         self.modules.register(ModuleStatus("finance", "Análise financeira", ("market_data",), False, "Sem provedor de cotações conectado"))
         self.history = [{"role": "system", "content": SYSTEM}]
         self.busy = False
@@ -162,6 +168,9 @@ class JarvisApp:
             "endpoint": data.get("endpoint", "https://api.groq.com/openai/v1/chat/completions"),
             "model": data.get("model", "openai/gpt-oss-120b"),
             "local_model": data.get("local_model", "llama3.2:3b"),
+            "game_local_vision_model": data.get("game_local_vision_model", "llava:latest"),
+            "game_vision_model": data.get("game_vision_model", "gemini-2.5-flash"),
+            "authorized_games": data.get("authorized_games", {}) if isinstance(data.get("authorized_games", {}), dict) else {},
             "prefer_local": bool(data.get("prefer_local", False)),
             "api_key": keyring.get_password("JARVIS", "api_key") or "",
             "location_label": data.get("location_label", ""),
@@ -248,6 +257,7 @@ class JarvisApp:
             ("◈  JARVIS Money", self.open_money_lab),
             ("➤  JARVIS Drive", self.drive),
             ("⌘  Geração de códigos", self.focus_chat),
+            ("🎮  JARVIS Gaming", self.manage_games),
             ("◇  Hologram Lab 3D", self.open_hologram_lab),
             ("▤  Arquivos e notas", self.open_projects_folder),
             ("⚙  Configurações", self.settings)
@@ -510,6 +520,8 @@ class JarvisApp:
             self._open_vscode_project(payload)
         elif action == "deploy_action":
             self._start_deploy_task(payload["name"], payload["task"])
+        elif action == "game_start":
+            self._start_game_session(payload["name"], payload.get("objective", ""))
         else:
             self.add("JARVIS", "Ação pendente desconhecida; nada foi executado.", True)
 
@@ -822,6 +834,8 @@ class JarvisApp:
             ("Endpoint HTTPS da IA", "endpoint", False),
             ("Modelo na nuvem", "model", False),
             ("Modelo local Ollama", "local_model", False),
+            ("Modelo local multimodal para jogos (ex.: llava ou qwen2.5vl)", "game_local_vision_model", False),
+            ("Modelo Gemini para visão de jogos", "game_vision_model", False),
             ("Groq API Key (armazenada no Gerenciador de Credenciais)", "api_key", True),
             ("Localização salva (opcional; apenas rótulo)", "location_label", False)
         ]:
@@ -983,6 +997,7 @@ class JarvisApp:
                  bg=PANEL, fg=CYAN).pack(padx=16, pady=12)
         actions = [
             ("Controle avançado do Windows", self.open_desktop_control),
+            ("JARVIS Gaming — jogos autorizados", self.manage_games),
             ("Abrir Calculadora", lambda: self.open_app("calc.exe", "Calculadora")),
             ("Abrir Visual Studio Code", self.open_vscode_dialog),
             ("Validar / testar projeto", self.project_task_dialog),
@@ -1250,6 +1265,196 @@ class JarvisApp:
             self.add("CONTROLE", label + " aberto.")
         except Exception as exc:
             messagebox.showerror("Controle", str(exc))
+
+    def try_game_command(self, prompt):
+        text = prompt.strip()
+        if re.match(r"^(?:jarvis[, ]*)?(?:(?:parar|pause|pausar|interromper)\s+(?:o\s+)?(?:jogo|jogos|partida)|parar\s+de\s+jogar|pare\s+de\s+jogar)$", text, re.I):
+            if self.game_agent is not None:
+                self.game_agent.stop()
+                self.add("JARVIS GAMING", "Interrupção solicitada. Os comandos serão encerrados; o jogo permanecerá aberto.")
+                if self.voice_session_active:
+                    self.speak("Parando de jogar.")
+            else:
+                self.add("JARVIS GAMING", "Não há sessão autônoma ativa.")
+            return True
+        if re.match(r"^(?:jarvis[, ]*)?(?:status|estado)\s+(?:dos?\s+)?jogos$", text, re.I):
+            games = self.config.get("authorized_games", {})
+            names = ", ".join(sorted(games)) if isinstance(games, dict) and games else "nenhum jogo cadastrado"
+            active = self.game_agent is not None and self.game_agent.thread is not None and self.game_agent.thread.is_alive()
+            self.add("JARVIS GAMING", f"Jogos autorizados: {names}. Sessão autônoma: {'ativa' if active else 'inativa'}.")
+            return True
+        register = re.match(r"^(?:jarvis[, ]*)?(?:cadastrar|autorizar|adicionar)\s+(?:o\s+)?jogo\s+([A-Za-z0-9 _-]{1,48})$", text, re.I)
+        if register:
+            self._register_game(register.group(1).strip())
+            return True
+        start = re.match(r"^(?:jarvis[, ]*)?(?:jogar|entre|inicie|iniciar)\s+(?:(?:no|na|em|o)\s+)?(.+)$", text, re.I)
+        if start:
+            target = start.group(1).strip()
+            games = self.config.get("authorized_games", {})
+            if isinstance(games, dict):
+                for name in sorted(games, key=len, reverse=True):
+                    match = re.match(r"^" + re.escape(name) + r"(?:\s*[,;:]?\s*(.*))?$", target, re.I)
+                    if match:
+                        objective = (match.group(1) or "").strip(" ,;:.")
+                        self._confirm_game_start(name, objective)
+                        return True
+            simple = re.match(r"^([A-Za-z0-9_-]{1,48})$", target)
+            if simple:
+                self._confirm_game_start(simple.group(1))
+                return True
+        return False
+
+    def manage_games(self):
+        games = self.config.get("authorized_games", {})
+        if not isinstance(games, dict):
+            games = {}
+        win = tk.Toplevel(self.root)
+        win.title("JARVIS Gaming — Jogos autorizados")
+        win.configure(bg=PANEL)
+        win.geometry("680x480")
+        tk.Label(win, text="CADASTRE SOMENTE JOGOS QUE VOCÊ TEM PERMISSÃO PARA AUTOMATIZAR",
+                 bg=PANEL, fg=CYAN, font=("Segoe UI", 10, "bold"),
+                 wraplength=620, justify="left").pack(anchor="w", padx=16, pady=14)
+        listing = tk.Listbox(win, bg="#041321", fg=TEXT, selectbackground="#075d85",
+                             relief="flat", font=("Segoe UI", 9))
+        listing.pack(fill="both", expand=True, padx=16, pady=8)
+        def refresh():
+            listing.delete(0, "end")
+            for name, path in sorted(self.config.get("authorized_games", {}).items()):
+                listing.insert("end", f"{name} — {path}")
+        def add_game():
+            name = simpledialog.askstring("Cadastrar jogo", "Nome curto do jogo:", parent=win)
+            if not name:
+                return
+            self._register_game(name.strip(), parent=win)
+            refresh()
+        def remove_game():
+            selected = listing.curselection()
+            if not selected:
+                return
+            name = sorted(self.config.get("authorized_games", {}))[selected[0]]
+            if messagebox.askyesno("Remover autorização", f"Remover {name} da lista de jogos autorizados?", parent=win):
+                self.config["authorized_games"].pop(name, None)
+                self.save_config()
+                refresh()
+        row = tk.Frame(win, bg=PANEL)
+        row.pack(fill="x", padx=16, pady=(0, 14))
+        self.button(row, "CADASTRAR EXECUTÁVEL", add_game, accent=True, compact=True).pack(side="left", padx=3)
+        self.button(row, "REMOVER AUTORIZAÇÃO", remove_game, compact=True).pack(side="left", padx=3)
+        self.button(row, "PARAR SESSÃO", self.stop_game_session, compact=True).pack(side="right", padx=3)
+        refresh()
+
+    def _register_game(self, name, parent=None):
+        if not self.require_access("game_control", detail="register_game"):
+            return
+        safe_name = re.sub(r"[^A-Za-z0-9 _-]", "", str(name or "")).strip()[:48]
+        if not safe_name:
+            self.add("JARVIS GAMING", "Nome de jogo inválido.", True)
+            return
+        path = filedialog.askopenfilename(
+            parent=parent or self.root, title="Selecione o executável do jogo",
+            filetypes=[("Executável Windows", "*.exe")]
+        )
+        if not path:
+            return
+        target = Path(path).expanduser().resolve()
+        if target.suffix.lower() != ".exe" or not target.is_file():
+            messagebox.showwarning("Jogo inválido", "Selecione um arquivo .exe existente.", parent=parent or self.root)
+            return
+        if not messagebox.askyesno(
+            "Autorizar jogo",
+            f"Autorizar o JARVIS a abrir e controlar este jogo em sessões permitidas?\n\n{safe_name}\n{target}\n\nNão autorize jogos competitivos ou que proíbam automação.",
+            parent=parent or self.root
+        ):
+            return
+        games = self.config.setdefault("authorized_games", {})
+        games[safe_name] = str(target)
+        self.save_config()
+        self.add("JARVIS GAMING", f"Jogo cadastrado: {safe_name}. Use 'JARVIS, jogar {safe_name}' em uma sessão single-player permitida.")
+
+    def _confirm_game_start(self, name, objective=""):
+        games = self.config.get("authorized_games", {})
+        path = next((value for key, value in games.items() if key.lower() == name.lower()), None) if isinstance(games, dict) else None
+        if not path:
+            self.add("JARVIS GAMING", f"{name} não está cadastrado. Diga 'cadastrar jogo {name}' primeiro.")
+            return
+        if not self.require_access("game_control", path, "start_game"):
+            return
+        local_only = bool(self.config.get("prefer_local"))
+        if local_only:
+            model = self.config.get("game_local_vision_model", "llava:latest")
+            privacy = f"usar o modelo local multimodal '{model}'"
+        else:
+            if not (keyring.get_password("JARVIS", "gemini_key") or ""):
+                self.add("JARVIS GAMING", "A visão de jogos precisa de Gemini configurado ou de um modelo local multimodal no Ollama. Nenhuma captura foi enviada.", True)
+                return
+            privacy = "enviar capturas da tela ao Gemini para análise visual"
+        message = (
+            f"Autoriza iniciar o jogo '{name}' e controlar teclado/mouse? O JARVIS vai {privacy}. "
+            "A sessão fará até 120 análises visuais; isso pode consumir cota ou gerar custos no provedor. "
+            "Confirme que esta sessão é single-player/offline ou em ambiente privado onde automação é permitida. "
+            "Não use em partidas competitivas, jogos com anti-cheat ou serviços que proíbam bots. "
+            "Mantenha a janela do jogo em primeiro plano e não alterne para outros aplicativos durante a sessão. "
+            "Você poderá dizer 'parar jogo' a qualquer momento."
+        )
+        if self.voice_session_active:
+            self._request_voice_confirmation("game_start", {"name": name, "objective": objective}, message)
+        elif messagebox.askyesno("Confirmar JARVIS Gaming", message):
+            self._start_game_session(name, objective)
+        else:
+            self.add("JARVIS GAMING", "Sessão cancelada; nada foi iniciado.")
+
+    def _start_game_session(self, name, objective=""):
+        games = self.config.get("authorized_games", {})
+        path = next((value for key, value in games.items() if key.lower() == name.lower()), None) if isinstance(games, dict) else None
+        if not path or not Path(path).is_file():
+            self.add("JARVIS GAMING", "O executável cadastrado não existe mais. Cadastre o jogo novamente.", True)
+            return
+        if self.game_agent is not None and self.game_agent.thread is not None and self.game_agent.thread.is_alive():
+            self.add("JARVIS GAMING", "Já existe uma sessão ativa. Diga 'parar jogo' antes de iniciar outra.", True)
+            return
+        if not self.require_access("game_control", path, "start_game"):
+            return
+        try:
+            planner = build_game_planner(
+                prefer_local=bool(self.config.get("prefer_local")),
+                local_model=self.config.get("game_local_vision_model", "llava:latest"),
+                gemini_key=keyring.get_password("JARVIS", "gemini_key") or "",
+                gemini_model=self.config.get("game_vision_model", "gemini-2.5-flash"),
+                objective=objective,
+            )
+            target = Path(path).resolve()
+            self.game_process = subprocess.Popen([str(target)], shell=False, cwd=str(target.parent))
+            self.game_agent = GameAgent(
+                planner=planner,
+                on_status=lambda message: self.root.after(0, lambda value=message: self._on_game_status(value))
+            )
+            self.game_agent.start()
+            self.status.set("JARVIS GAMING")
+            self.add("JARVIS GAMING", f"Sessão iniciada para {name}. Estou analisando a tela e executando ações curtas; o desempenho ainda é experimental.")
+            if self.voice_session_active:
+                self.speak("JARVIS Gaming iniciado. Diga parar jogo para interromper.")
+        except Exception as exc:
+            if self.game_agent is not None:
+                self.game_agent.stop()
+            self.add("JARVIS GAMING • ERRO", str(exc), True)
+            self.status.set("ERRO")
+
+    def _on_game_status(self, message):
+        self.add("JARVIS GAMING", message)
+        if "sessão encerrada" in message.lower() or "sessão pausada" in message.lower():
+            self.status.set("PRONTO")
+        elif "erro" in message.lower():
+            self.status.set("ERRO")
+        else:
+            self.status.set("JARVIS GAMING")
+
+    def stop_game_session(self):
+        if self.game_agent is not None:
+            self.game_agent.stop()
+            self.add("JARVIS GAMING", "Interrupção solicitada. O jogo não será fechado.")
+        else:
+            self.add("JARVIS GAMING", "Nenhuma sessão ativa.")
 
     def try_deploy_command(self, prompt):
         """Voice/text entry point for the single JARVIS Deploy workflow."""
@@ -1738,6 +1943,8 @@ class JarvisApp:
             messagebox.showerror("Visão / OCR", str(exc))
 
     def close(self):
+        if self.game_agent is not None:
+            self.game_agent.stop()
         self.voice_stop_event.set()
         self.voice_resume_event.set()
         self.root.destroy()
