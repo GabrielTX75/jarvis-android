@@ -4,6 +4,7 @@ Frames are processed in memory. Cloud vision is used only when the user has
 explicitly opted in; local mode is strict and never falls back to cloud.
 """
 import base64
+from urllib.parse import quote
 
 from api_services import ApiServiceError, _request
 
@@ -99,7 +100,7 @@ def build_game_planner(*, prefer_local=False, local_model="llava",
             "https://generativelanguage.googleapis.com/v1beta/models/"
             + str(gemini_model).strip()
             + ":generateContent?key="
-            + __import__("urllib.parse", fromlist=["quote"]).quote(gemini_key, safe="")
+            + quote(gemini_key, safe="")
         )
         data = _request(
             url, method="POST",
