@@ -1268,7 +1268,7 @@ class JarvisApp:
 
     def try_game_command(self, prompt):
         text = prompt.strip()
-        if re.match(r"^(?:jarvis[, ]*)?(?:parar|pause|pausar|interromper)\\s+(?:o\\s+)?(?:jogo|jogos|partida)$", text, re.I):
+        if re.match(r"^(?:jarvis[, ]*)?(?:parar|pause|pausar|interromper)\s+(?:o\s+)?(?:jogo|jogos|partida)$", text, re.I):
             if self.game_agent is not None:
                 self.game_agent.stop()
                 self.add("JARVIS GAMING", "Interrupção solicitada. Os comandos serão encerrados; o jogo permanecerá aberto.")
@@ -1277,17 +1277,17 @@ class JarvisApp:
             else:
                 self.add("JARVIS GAMING", "Não há sessão autônoma ativa.")
             return True
-        if re.match(r"^(?:jarvis[, ]*)?(?:status|estado)\\s+(?:dos?\\s+)?jogos$", text, re.I):
+        if re.match(r"^(?:jarvis[, ]*)?(?:status|estado)\s+(?:dos?\s+)?jogos$", text, re.I):
             games = self.config.get("authorized_games", {})
             names = ", ".join(sorted(games)) if isinstance(games, dict) and games else "nenhum jogo cadastrado"
             active = self.game_agent is not None and self.game_agent.thread is not None and self.game_agent.thread.is_alive()
             self.add("JARVIS GAMING", f"Jogos autorizados: {names}. Sessão autônoma: {'ativa' if active else 'inativa'}.")
             return True
-        register = re.match(r"^(?:jarvis[, ]*)?(?:cadastrar|autorizar|adicionar)\\s+(?:o\\s+)?jogo\\s+([A-Za-z0-9 _-]{1,48})$", text, re.I)
+        register = re.match(r"^(?:jarvis[, ]*)?(?:cadastrar|autorizar|adicionar)\s+(?:o\s+)?jogo\s+([A-Za-z0-9 _-]{1,48})$", text, re.I)
         if register:
             self._register_game(register.group(1).strip())
             return True
-        start = re.match(r"^(?:jarvis[, ]*)?(?:jogar|entre|inicie|iniciar|abra)\\s+(?:(?:no|na|em|o)\\s+)?(?:jogo\\s+)?([A-Za-z0-9 _-]{1,48})$", text, re.I)
+        start = re.match(r"^(?:jarvis[, ]*)?(?:jogar|entre|inicie|iniciar|abra)\s+(?:(?:no|na|em|o)\s+)?(?:jogo\s+)?([A-Za-z0-9 _-]{1,48})$", text, re.I)
         if start:
             name = start.group(1).strip()
             if name.lower() not in {"jogo", "jogos"}:
@@ -1354,7 +1354,7 @@ class JarvisApp:
             return
         if not messagebox.askyesno(
             "Autorizar jogo",
-            f"Autorizar o JARVIS a abrir e controlar este jogo em sessões permitidas?\\n\\n{safe_name}\\n{target}\\n\\nNão autorize jogos competitivos ou que proíbam automação.",
+            f"Autorizar o JARVIS a abrir e controlar este jogo em sessões permitidas?\n\n{safe_name}\n{target}\n\nNão autorize jogos competitivos ou que proíbam automação.",
             parent=parent or self.root
         ):
             return
