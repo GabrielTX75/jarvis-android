@@ -521,7 +521,7 @@ class JarvisApp:
         elif action == "deploy_action":
             self._start_deploy_task(payload["name"], payload["task"])
         elif action == "game_start":
-            self._start_game_session(payload["name"])
+            self._start_game_session(payload["name"], payload.get("objective", ""))
         else:
             self.add("JARVIS", "Ação pendente desconhecida; nada foi executado.", True)
 
@@ -1287,11 +1287,20 @@ class JarvisApp:
         if register:
             self._register_game(register.group(1).strip())
             return True
-        start = re.match(r"^(?:jarvis[, ]*)?(?:jogar|entre|inicie|iniciar|abra)\s+(?:(?:no|na|em|o)\s+)?(?:jogo\s+)?([A-Za-z0-9 _-]{1,48})$", text, re.I)
+        start = re.match(r"^(?:jarvis[, ]*)?(?:jogar|entre|inicie|iniciar|abra)\s+(?:(?:no|na|em|o)\s+)?(.+)$", text, re.I)
         if start:
-            name = start.group(1).strip()
-            if name.lower() not in {"jogo", "jogos"}:
-                self._confirm_game_start(name)
+            target = start.group(1).strip()
+            games = self.config.get("authorized_games", {})
+            if isinstance(games, dict):
+                for name in sorted(games, key=len, reverse=True):
+                    match = re.match(r"^" + re.escape(name) + r"(?:\s*[,;:]?\s*(.*))?$", target, re.I)
+                    if match:
+                        objective = (match.group(1) or "").strip(" ,;:.")
+                        self._confirm_game_start(name, objective)
+                        return True
+            simple = re.match(r"^([A-Za-z0-9_-]{1,48})$", target)
+            if simple:
+                self._confirm_game_start(simple.group(1))
                 return True
         return False
 
@@ -1363,7 +1372,7 @@ class JarvisApp:
         self.save_config()
         self.add("JARVIS GAMING", f"Jogo cadastrado: {safe_name}. Use 'JARVIS, jogar {safe_name}' em uma sessão single-player permitida.")
 
-    def _confirm_game_start(self, name):
+    def _confirm_game_start(self, name, objective=""):
         games = self.config.get("authorized_games", {})
         path = next((value for key, value in games.items() if key.lower() == name.lower()), None) if isinstance(games, dict) else None
         if not path:
@@ -1387,13 +1396,13 @@ class JarvisApp:
             "Você poderá dizer 'parar jogo' a qualquer momento."
         )
         if self.voice_session_active:
-            self._request_voice_confirmation("game_start", {"name": name}, message)
+            self._request_voice_confirmation("game_start", {"name": name, "objective": objective}, message)
         elif messagebox.askyesno("Confirmar JARVIS Gaming", message):
-            self._start_game_session(name)
+            self._start_game_session(name, objective)
         else:
             self.add("JARVIS GAMING", "Sessão cancelada; nada foi iniciado.")
 
-    def _start_game_session(self, name):
+    def _start_game_session(self, name, objective=""):
         games = self.config.get("authorized_games", {})
         path = next((value for key, value in games.items() if key.lower() == name.lower()), None) if isinstance(games, dict) else None
         if not path or not Path(path).is_file():
@@ -1410,6 +1419,7 @@ class JarvisApp:
                 local_model=self.config.get("game_local_vision_model", "llava:latest"),
                 gemini_key=keyring.get_password("JARVIS", "gemini_key") or "",
                 gemini_model=self.config.get("game_vision_model", "gemini-2.5-flash"),
+                objective=objective,
             )
             target = Path(path).resolve()
             self.game_process = subprocess.Popen([str(target)], shell=False, cwd=str(target.parent))
