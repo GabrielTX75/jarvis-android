@@ -1442,7 +1442,7 @@ class JarvisApp:
 
     def _on_game_status(self, message):
         self.add("JARVIS GAMING", message)
-        if "sessão encerrada" in message.lower():
+        if "sessão encerrada" in message.lower() or "sessão pausada" in message.lower():
             self.status.set("PRONTO")
         elif "erro" in message.lower():
             self.status.set("ERRO")
