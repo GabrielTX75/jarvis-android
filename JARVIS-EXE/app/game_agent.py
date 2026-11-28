@@ -25,7 +25,7 @@ ALLOWED_KEYS = {
     "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"
 }
 MAX_ACTIONS_PER_FRAME = 6
-MAX_STEPS_PER_SESSION = 1200
+MAX_STEPS_PER_SESSION = 120
 MAX_HOLD_SECONDS = 1.5
 
 
@@ -206,7 +206,7 @@ class GameAgent:
     """Runs a vision/planning callback in a visible, interruptible control loop."""
 
     def __init__(self, capture=capture_frame_jpeg, planner=None, controller=None,
-                 on_status=None, interval=0.4, max_steps=MAX_STEPS_PER_SESSION):
+                 on_status=None, interval=1.0, max_steps=MAX_STEPS_PER_SESSION):
         self.capture = capture
         self.planner = planner
         self.controller = controller or pyautogui
