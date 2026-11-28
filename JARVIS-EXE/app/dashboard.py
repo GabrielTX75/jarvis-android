@@ -1268,7 +1268,7 @@ class JarvisApp:
 
     def try_game_command(self, prompt):
         text = prompt.strip()
-        if re.match(r"^(?:jarvis[, ]*)?(?:parar|pause|pausar|interromper)\s+(?:o\s+)?(?:jogo|jogos|partida)$", text, re.I):
+        if re.match(r"^(?:jarvis[, ]*)?(?:(?:parar|pause|pausar|interromper)\s+(?:o\s+)?(?:jogo|jogos|partida)|parar\s+de\s+jogar|pare\s+de\s+jogar)$", text, re.I):
             if self.game_agent is not None:
                 self.game_agent.stop()
                 self.add("JARVIS GAMING", "Interrupção solicitada. Os comandos serão encerrados; o jogo permanecerá aberto.")
@@ -1427,7 +1427,7 @@ class JarvisApp:
             self.game_process = subprocess.Popen([str(target)], shell=False, cwd=str(target.parent))
             self.game_agent = GameAgent(
                 planner=planner,
-                on_status=lambda message: self.root.after(0, lambda value=message: self.add("JARVIS GAMING", value))
+                on_status=lambda message: self.root.after(0, lambda value=message: self._on_game_status(value))
             )
             self.game_agent.start()
             self.status.set("JARVIS GAMING")
@@ -1439,6 +1439,15 @@ class JarvisApp:
                 self.game_agent.stop()
             self.add("JARVIS GAMING • ERRO", str(exc), True)
             self.status.set("ERRO")
+
+    def _on_game_status(self, message):
+        self.add("JARVIS GAMING", message)
+        if "sessão encerrada" in message.lower():
+            self.status.set("PRONTO")
+        elif "erro" in message.lower():
+            self.status.set("ERRO")
+        else:
+            self.status.set("JARVIS GAMING")
 
     def stop_game_session(self):
         if self.game_agent is not None:
