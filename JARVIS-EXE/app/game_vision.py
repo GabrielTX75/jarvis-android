@@ -14,9 +14,11 @@ GAME_SYSTEM = (
     "the actual game objective, survival, efficient progression and precise control. "
     "Do not claim actions happened unless visible in a later frame. Output ONLY JSON "
     "with keys reason, done and actions. actions must be a list of at most 6 items. "
-    "Allowed actions: {type:'press',key:'w|a|s|d|space|shift|ctrl|alt|e|q|f|r|1..9|enter|esc|tab|up|down|left|right|i|j|k|l|c|x|z|v|b|m',seconds:0.05..1.5}; "
+    "Allowed actions: {type:'press',key:'valid keyboard key',seconds:0.05..1.5}; "
     "{type:'click',x:0..1,y:0..1,button:'left|right'}; "
-    "{type:'move',x:0..1,y:0..1}; {type:'wait',seconds:0..1.5}; {type:'stop'}. "
+    "{type:'hold_mouse',button:'left|right',seconds:0.05..1.5}; "
+    "{type:'scroll',amount:-5..5}; {type:'move',x:0..1,y:0..1}; "
+    "{type:'wait',seconds:0..1.5}; {type:'stop'}. "
     "Coordinates are normalized to the screenshot. Keep actions short and reversible. "
     "Never use exploits, cheat clients, anti-cheat bypasses, account abuse, or actions "
     "against other players. If the game is multiplayer/competitive or its rules prohibit "
@@ -31,6 +33,17 @@ def build_game_planner(*, prefer_local=False, local_model="llava",
                        local_endpoint="http://127.0.0.1:11434", objective=""):
     """Return a planner callback(frame_bytes, step) bound to approved credentials."""
     task = str(objective or "").strip()[:1200] or "Jogue com eficiência e descubra o objetivo visível do jogo."
+    recent_decisions = []
+
+    def prompt_for(step):
+        context = "\\nDecisões recentes: " + " | ".join(recent_decisions[-5:]) if recent_decisions else ""
+        return GAME_SYSTEM + "\\nObjetivo solicitado pelo usuário: " + task + context + "\\nPasso da sessão: " + str(step) + ". Analise o quadro atual."
+
+    def remember(answer):
+        recent_decisions.append(str(answer)[:350].replace("\\n", " "))
+        del recent_decisions[:-5]
+        return answer
+
     if prefer_local:
         endpoint = str(local_endpoint or "").rstrip("/")
         if not endpoint.startswith(("http://127.0.0.1", "http://localhost")):
@@ -57,7 +70,7 @@ def build_game_planner(*, prefer_local=False, local_model="llava",
             answer = data.get("message", {}).get("content", "")
             if not isinstance(answer, str) or not answer.strip():
                 raise ApiServiceError("O modelo local não retornou um plano de jogo.")
-            return answer
+            return remember(answer)
         return local_planner
 
     if not gemini_key:
@@ -95,5 +108,5 @@ def build_game_planner(*, prefer_local=False, local_model="llava",
         answer = "\n".join(str(p.get("text", "")) for p in parts if isinstance(p, dict))
         if not answer.strip():
             raise ApiServiceError("O Gemini não retornou um plano de jogo.")
-        return answer
+        return remember(answer)
     return cloud_planner
