@@ -37,7 +37,7 @@ from money_lab import MoneyLab
 from security_lab import SecurityLab
 from internal_browser import InternalBrowser
 from desktop_control import DesktopControlWindow
-from game_agent import GameAgent, GameAgentError
+from game_agent import GameAgent, GameAgentError, game_control_available
 from game_vision import build_game_planner
 
 try:
@@ -131,7 +131,7 @@ class JarvisApp:
         self.modules.register(ModuleStatus("holograms", "Hologramas 3D", ("3d", "hand_tracking"), True, "Laboratório esquemático; webcam opcional"))
         self.modules.register(ModuleStatus("security", "Segurança defensiva", ("static_audit", "event_monitoring"), True, "Auditoria local e logs fornecidos; sem contenção remota"))
         self.modules.register(ModuleStatus("deploy", "JARVIS Deploy", ("apk_build", "site_publish", "release_upload"), True, "Compilação e publicação dependem de SDKs/CLIs instalados e confirmação"))
-        self.modules.register(ModuleStatus("gaming", "JARVIS Gaming", ("game_screen_vision", "bounded_game_control"), True, "Experimental: exige jogo autorizado, modelo multimodal e sessão single-player/permitida"))
+        self.modules.register(ModuleStatus("gaming", "JARVIS Gaming", ("game_screen_vision", "bounded_game_control"), game_control_available(), "Experimental: exige pyautogui, jogo autorizado, modelo multimodal e sessão single-player/permitida"))
         self.modules.register(ModuleStatus("finance", "Análise financeira", ("market_data",), False, "Sem provedor de cotações conectado"))
         self.history = [{"role": "system", "content": SYSTEM}]
         self.busy = False
