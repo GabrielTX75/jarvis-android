@@ -84,8 +84,10 @@ class DeployManagerTests(unittest.TestCase):
         apk = self.project / "app/build/outputs/apk/debug/app-debug.apk"
         apk.parent.mkdir(parents=True)
         apk.write_bytes(b"apk")
-        with patch.object(deploy_manager.shutil, "which", return_value=None), \\
-             patch.object(deploy_manager, "_run", return_value=subprocess.CompletedProcess([], 0, "ok", "")) as runner:
+        with (
+            patch.object(deploy_manager.shutil, "which", return_value=None),
+            patch.object(deploy_manager, "_run", return_value=subprocess.CompletedProcess([], 0, "ok", "")) as runner,
+        ):
             result = deploy_manager.build_apk(self.project)
         self.assertTrue(result["success"])
         self.assertEqual(Path(runner.call_args.args[0][0]), wrapper)
