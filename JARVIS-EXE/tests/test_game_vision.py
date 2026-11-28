@@ -21,7 +21,7 @@ class GameVisionTests(unittest.TestCase):
         self.assertEqual(request.call_count, 2)
         payload = request.call_args.kwargs["payload"]
         self.assertIn("zerar o jogo", payload["messages"][0]["content"])
-        self.assertEqual(payload["messages"][0]["images"], ["anBlZWctZnJhbWU="])
+        self.assertEqual(payload["messages"][0]["images"], ["anBlZy1mcmFtZQ=="])
 
     @patch("game_vision._request")
     def test_local_planner_fails_if_model_is_not_installed(self, request):
