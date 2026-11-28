@@ -232,8 +232,14 @@ class GameAgent:
         self.stop_event.set()
 
     def _run(self):
-        self.on_status("JARVIS GAMING: analisando a tela")
+        self.on_status("JARVIS GAMING: aguardando o jogo abrir")
         try:
+            deadline = time.monotonic() + 3.0
+            while time.monotonic() < deadline:
+                if self.stop_event.is_set():
+                    return
+                time.sleep(0.05)
+            self.on_status("JARVIS GAMING: analisando a tela")
             for step in range(self.max_steps):
                 if self.stop_event.is_set():
                     break
