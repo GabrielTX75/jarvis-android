@@ -50,6 +50,8 @@ def parse_action_plan(raw):
     data = _extract_json(raw)
     if not isinstance(data, dict) or set(data) - {"actions", "reason", "done"}:
         raise GameAgentError("O plano contém campos não permitidos.")
+    if "done" in data and not isinstance(data["done"], bool):
+        raise GameAgentError("O indicador de conclusão precisa ser booleano.")
     actions = data.get("actions")
     if not isinstance(actions, list) or len(actions) > MAX_ACTIONS_PER_FRAME:
         raise GameAgentError("Quantidade de ações inválida.")
@@ -59,39 +61,53 @@ def parse_action_plan(raw):
             raise GameAgentError("Ação inválida.")
         kind = item.get("type")
         if kind == "press":
+            if set(item) - {"type", "key", "seconds"}:
+                raise GameAgentError("A ação de tecla contém campos não permitidos.")
             key = str(item.get("key", "")).lower()
             duration = float(item.get("seconds", 0.2))
             if key not in ALLOWED_KEYS or not 0.05 <= duration <= MAX_HOLD_SECONDS:
                 raise GameAgentError("Tecla ou duração fora dos limites.")
             clean.append({"type": kind, "key": key, "seconds": duration})
         elif kind == "click":
+            if set(item) - {"type", "x", "y", "button"}:
+                raise GameAgentError("A ação de clique contém campos não permitidos.")
             x, y = float(item.get("x", -1)), float(item.get("y", -1))
             button = str(item.get("button", "left")).lower()
             if not (0 <= x <= 1 and 0 <= y <= 1) or button not in {"left", "right"}:
                 raise GameAgentError("Coordenadas ou botão inválidos.")
             clean.append({"type": kind, "x": x, "y": y, "button": button})
         elif kind == "move":
+            if set(item) - {"type", "x", "y"}:
+                raise GameAgentError("A ação de movimento contém campos não permitidos.")
             x, y = float(item.get("x", -1)), float(item.get("y", -1))
             if not (0 <= x <= 1 and 0 <= y <= 1):
                 raise GameAgentError("Coordenadas inválidas.")
             clean.append({"type": kind, "x": x, "y": y})
         elif kind == "hold_mouse":
+            if set(item) - {"type", "button", "seconds"}:
+                raise GameAgentError("A ação de mouse contém campos não permitidos.")
             button = str(item.get("button", "left")).lower()
             duration = float(item.get("seconds", 0.2))
             if button not in {"left", "right"} or not 0.05 <= duration <= MAX_HOLD_SECONDS:
                 raise GameAgentError("Botão ou duração do mouse fora dos limites.")
             clean.append({"type": kind, "button": button, "seconds": duration})
         elif kind == "scroll":
+            if set(item) - {"type", "amount"}:
+                raise GameAgentError("A ação de rolagem contém campos não permitidos.")
             amount = int(item.get("amount", 0))
             if not -5 <= amount <= 5 or amount == 0:
                 raise GameAgentError("Rolagem fora dos limites.")
             clean.append({"type": kind, "amount": amount})
         elif kind == "wait":
+            if set(item) - {"type", "seconds"}:
+                raise GameAgentError("A espera contém campos não permitidos.")
             duration = float(item.get("seconds", 0.2))
             if not 0 <= duration <= 1.5:
                 raise GameAgentError("Espera fora dos limites.")
             clean.append({"type": kind, "seconds": duration})
         elif kind == "stop":
+            if set(item) != {"type"}:
+                raise GameAgentError("A parada contém campos não permitidos.")
             clean.append({"type": kind})
         else:
             raise GameAgentError("Tipo de ação não permitido.")
