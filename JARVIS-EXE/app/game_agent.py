@@ -17,9 +17,12 @@ except Exception:
 
 ALLOWED_KEYS = {
     "w", "a", "s", "d", "space", "shift", "ctrl", "alt", "e", "q",
-    "f", "r", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+    "f", "r", "t", "g", "h", "y", "u", "o", "p", "n",
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
     "enter", "esc", "tab", "up", "down", "left", "right",
-    "i", "j", "k", "l", "c", "x", "z", "v", "b", "m"
+    "i", "j", "k", "l", "c", "x", "z", "v", "b", "m",
+    "backspace", "home", "end", "pageup", "pagedown", "insert",
+    "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"
 }
 MAX_ACTIONS_PER_FRAME = 6
 MAX_STEPS_PER_SESSION = 1200
@@ -72,6 +75,17 @@ def parse_action_plan(raw):
             if not (0 <= x <= 1 and 0 <= y <= 1):
                 raise GameAgentError("Coordenadas inválidas.")
             clean.append({"type": kind, "x": x, "y": y})
+        elif kind == "hold_mouse":
+            button = str(item.get("button", "left")).lower()
+            duration = float(item.get("seconds", 0.2))
+            if button not in {"left", "right"} or not 0.05 <= duration <= MAX_HOLD_SECONDS:
+                raise GameAgentError("Botão ou duração do mouse fora dos limites.")
+            clean.append({"type": kind, "button": button, "seconds": duration})
+        elif kind == "scroll":
+            amount = int(item.get("amount", 0))
+            if not -5 <= amount <= 5 or amount == 0:
+                raise GameAgentError("Rolagem fora dos limites.")
+            clean.append({"type": kind, "amount": amount})
         elif kind == "wait":
             duration = float(item.get("seconds", 0.2))
             if not 0 <= duration <= 1.5:
@@ -114,6 +128,7 @@ def execute_actions(actions, screen_size, controller=None, stop_event=None):
         raise GameAgentError("Controle de teclado/mouse indisponível.")
     width, height = screen_size
     pressed = set()
+    mouse_pressed = set()
     try:
         for action in actions:
             if stop_event is not None and stop_event.is_set():
@@ -139,6 +154,19 @@ def execute_actions(actions, screen_size, controller=None, stop_event=None):
                     x=int(action["x"] * width), y=int(action["y"] * height),
                     button=action["button"], clicks=1, interval=0.1
                 )
+            elif kind == "hold_mouse":
+                button = action["button"]
+                controller.mouseDown(button=button)
+                mouse_pressed.add(button)
+                deadline = time.monotonic() + action["seconds"]
+                while time.monotonic() < deadline:
+                    if stop_event is not None and stop_event.is_set():
+                        break
+                    time.sleep(0.025)
+                controller.mouseUp(button=button)
+                mouse_pressed.discard(button)
+            elif kind == "scroll":
+                controller.scroll(action["amount"])
             elif kind == "wait":
                 deadline = time.monotonic() + action["seconds"]
                 while time.monotonic() < deadline:
@@ -149,6 +177,11 @@ def execute_actions(actions, screen_size, controller=None, stop_event=None):
         for key in tuple(pressed):
             try:
                 controller.keyUp(key)
+            except Exception:
+                pass
+        for button in tuple(mouse_pressed):
+            try:
+                controller.mouseUp(button=button)
             except Exception:
                 pass
 
