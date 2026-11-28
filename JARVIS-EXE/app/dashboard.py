@@ -834,6 +834,8 @@ class JarvisApp:
             ("Endpoint HTTPS da IA", "endpoint", False),
             ("Modelo na nuvem", "model", False),
             ("Modelo local Ollama", "local_model", False),
+            ("Modelo local multimodal para jogos (ex.: llava ou qwen2.5vl)", "game_local_vision_model", False),
+            ("Modelo Gemini para visão de jogos", "game_vision_model", False),
             ("Groq API Key (armazenada no Gerenciador de Credenciais)", "api_key", True),
             ("Localização salva (opcional; apenas rótulo)", "location_label", False)
         ]:
@@ -1285,7 +1287,7 @@ class JarvisApp:
         if register:
             self._register_game(register.group(1).strip())
             return True
-        start = re.match(r"^(?:jarvis[, ]*)?(?:jogar|entre|inicie|iniciar|abra)\\s+(?:o\\s+)?(?:jogo\\s+)?([A-Za-z0-9 _-]{1,48})$", text, re.I)
+        start = re.match(r"^(?:jarvis[, ]*)?(?:jogar|entre|inicie|iniciar|abra)\\s+(?:(?:no|na|em|o)\\s+)?(?:jogo\\s+)?([A-Za-z0-9 _-]{1,48})$", text, re.I)
         if start:
             name = start.group(1).strip()
             if name.lower() not in {"jogo", "jogos"}:
