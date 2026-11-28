@@ -1393,6 +1393,7 @@ class JarvisApp:
             f"Autoriza iniciar o jogo '{name}' e controlar teclado/mouse? O JARVIS vai {privacy}. "
             "Confirme que esta sessão é single-player/offline ou em ambiente privado onde automação é permitida. "
             "Não use em partidas competitivas, jogos com anti-cheat ou serviços que proíbam bots. "
+            "Mantenha a janela do jogo em primeiro plano e não alterne para outros aplicativos durante a sessão. "
             "Você poderá dizer 'parar jogo' a qualquer momento."
         )
         if self.voice_session_active:
