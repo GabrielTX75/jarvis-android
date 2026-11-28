@@ -1391,6 +1391,7 @@ class JarvisApp:
             privacy = "enviar capturas da tela ao Gemini para análise visual"
         message = (
             f"Autoriza iniciar o jogo '{name}' e controlar teclado/mouse? O JARVIS vai {privacy}. "
+            "A sessão fará até 120 análises visuais; isso pode consumir cota ou gerar custos no provedor. "
             "Confirme que esta sessão é single-player/offline ou em ambiente privado onde automação é permitida. "
             "Não use em partidas competitivas, jogos com anti-cheat ou serviços que proíbam bots. "
             "Mantenha a janela do jogo em primeiro plano e não alterne para outros aplicativos durante a sessão. "
