@@ -1,0 +1,226 @@
+"""Persistent desktop shortcut dock and once-per-day JARVIS briefing."""
+import json
+import threading
+import tkinter as tk
+from datetime import datetime
+from pathlib import Path
+
+BG = "#061625"
+PANEL = "#09243a"
+CYAN = "#39d9ff"
+TEXT = "#eaf8ff"
+MUTED = "#82a9bf"
+
+
+class DesktopDock:
+    def __init__(self, app, state_path):
+        self.app = app
+        self.state_path = Path(state_path)
+        self.state_path.parent.mkdir(parents=True, exist_ok=True)
+        self.state = self._load_state()
+        self.dock = None
+        self.brief = None
+        self.brief_text = None
+        self.news_status = None
+        self._build_dock()
+
+    def _load_state(self):
+        try:
+            value = json.loads(self.state_path.read_text(encoding="utf-8"))
+            return value if isinstance(value, dict) else {}
+        except Exception:
+            return {}
+
+    def _save_state(self):
+        temp = self.state_path.with_suffix(".tmp")
+        temp.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding="utf-8")
+        temp.replace(self.state_path)
+
+    def _build_dock(self):
+        self.dock = tk.Toplevel(self.app.root)
+        self.dock.title("JARVIS • Atalhos")
+        self.dock.overrideredirect(True)
+        self.dock.configure(bg=BG)
+        self.dock.attributes("-topmost", True)
+        width, height = 850, 54
+        x = max(0, (self.dock.winfo_screenwidth() - width) // 2)
+        self.dock.geometry(f"{width}x{height}+{x}+8")
+        shell = tk.Frame(self.dock, bg=BG, highlightthickness=1, highlightbackground="#16749a")
+        shell.pack(fill="both", expand=True)
+        tk.Label(shell, text="◈ JARVIS", bg=BG, fg=CYAN,
+                 font=("Segoe UI", 10, "bold"), padx=10).pack(side="left")
+        shortcuts = [
+            ("INÍCIO", self.app.focus_chat),
+            ("IA", self.app.focus_chat),
+            ("PROJETOS", self.app.new_project),
+            ("CONTROLE", self.app.tools),
+            ("SEGURANÇA", self.app.open_security_lab),
+            ("MAPAS", self.app.drive),
+            ("AGENDA", self.app.open_reminders),
+            ("NOTÍCIAS", self.show_daily_briefing),
+            ("MÚSICA", self._open_music),
+        ]
+        for label, action in shortcuts:
+            tk.Button(shell, text=label, command=action, cursor="hand2",
+                      bg=PANEL, fg=TEXT, activebackground="#14506d",
+                      activeforeground="white", relief="flat", bd=0,
+                      padx=8, pady=7, font=("Segoe UI", 8, "bold")
+                      ).pack(side="left", padx=2, pady=7)
+        self.clock_label = tk.Label(shell, text="", bg=BG, fg=MUTED,
+                                    font=("Segoe UI", 9, "bold"), padx=8)
+        self.clock_label.pack(side="right")
+        self._tick_clock()
+        self.dock.protocol("WM_DELETE_WINDOW", self.dock.withdraw)
+
+    def _tick_clock(self):
+        if self.dock is None or not self.dock.winfo_exists():
+            return
+        self.clock_label.configure(text=datetime.now().strftime("%H:%M"))
+        self.dock.after(15000, self._tick_clock)
+
+    def _open_music(self):
+        import webbrowser
+        webbrowser.open("https://open.spotify.com/")
+
+    def on_first_user_call(self):
+        today = datetime.now().date().isoformat()
+        if self.state.get("last_briefing_date") == today:
+            return
+        self.show_daily_briefing(mark_daily=True)
+
+    def show_daily_briefing(self, mark_daily=False):
+        if self.brief is not None and self.brief.winfo_exists():
+            self.brief.deiconify()
+            self.brief.lift()
+            return
+        self.brief = tk.Toplevel(self.app.root)
+        self.brief.title("JARVIS • Briefing diário")
+        self.brief.configure(bg=BG)
+        self.brief.geometry("780x560")
+        self.brief.minsize(620, 420)
+        self.brief.attributes("-topmost", True)
+        self.brief.protocol("WM_DELETE_WINDOW", self._collapse_brief)
+        header = tk.Frame(self.brief, bg="#061625", padx=18, pady=14)
+        header.pack(fill="x")
+        tk.Label(header, text="BRIEFING DIÁRIO", bg="#061625", fg=CYAN,
+                 font=("Segoe UI", 17, "bold")).pack(anchor="w")
+        tk.Label(header, text=datetime.now().strftime("%A, %d/%m/%Y • %H:%M"),
+                 bg="#061625", fg=MUTED, font=("Segoe UI", 9)).pack(anchor="w")
+        body = tk.Frame(self.brief, bg=BG, padx=16, pady=12)
+        body.pack(fill="both", expand=True)
+        self.brief_text = tk.Text(body, bg="#041321", fg=TEXT, insertbackground=TEXT,
+                                  wrap="word", relief="flat", padx=14, pady=12,
+                                  font=("Segoe UI", 10))
+        self.brief_text.pack(fill="both", expand=True)
+        self.brief_text.tag_configure("heading", foreground=CYAN,
+                                      font=("Segoe UI", 10, "bold"))
+        self.brief_text.tag_configure("muted", foreground=MUTED)
+        self._insert_briefing()
+        footer = tk.Frame(self.brief, bg="#061625", padx=14, pady=10)
+        footer.pack(fill="x")
+        tk.Label(footer, text="A barra de atalhos permanece disponível no topo.",
+                 bg="#061625", fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        tk.Button(footer, text="RECOLHER PAINÉIS", command=self._collapse_brief,
+                  bg="#075d85", fg="white", activebackground="#087eaa",
+                  relief="flat", padx=12, pady=8,
+                  font=("Segoe UI", 9, "bold")).pack(side="right")
+        if mark_daily:
+            self.state["last_briefing_date"] = datetime.now().date().isoformat()
+            self._save_state()
+        self._load_news_async()
+
+    def _insert(self, heading, body):
+        self.brief_text.insert("end", heading + "\n", "heading")
+        self.brief_text.insert("end", body.rstrip() + "\n\n")
+
+    def _insert_briefing(self):
+        self.brief_text.configure(state="normal")
+        self.brief_text.delete("1.0", "end")
+        self._insert("AGENDA E TAREFAS", self._agenda_text())
+        self._insert("NOTÍCIAS E TECNOLOGIA", "Consultando notícias atuais…")
+        self._insert("CLIMA", "Indisponível: ainda não há serviço meteorológico conectado.")
+        self._insert("TRÂNSITO", "Indisponível: não há fonte de trânsito ou rota em tempo real conectada.")
+        self._insert("MAPAS", "Atalho disponível: abre o JARVIS Drive / Google Maps. Localização automática não está ativada.")
+        self._insert("ESTUDOS", "Posso abrir a conversa para revisar conteúdos, resolver questões e organizar tarefas.")
+        self.brief_text.configure(state="disabled")
+
+    def _agenda_text(self):
+        try:
+            items = self.app.reminders.upcoming(limit=8)
+        except Exception:
+            return "Não foi possível ler os lembretes locais."
+        if not items:
+            return "Nenhum compromisso futuro cadastrado nos lembretes locais."
+        lines = []
+        for item in items:
+            try:
+                when = datetime.fromisoformat(item["when"]).strftime("%d/%m %H:%M")
+            except Exception:
+                when = "horário não reconhecido"
+            lines.append("• " + when + " — " + str(item.get("title", "Compromisso")))
+        return "\n".join(lines)
+
+    def _load_news_async(self):
+        key = ""
+        try:
+            import keyring
+            key = keyring.get_password("JARVIS", "tavily_key") or ""
+        except Exception:
+            key = ""
+        if not key:
+            self._replace_news("Notícias atuais indisponíveis: configure e teste a chave Tavily em Configurações.")
+            return
+
+        def worker():
+            try:
+                from api_services import tavily_search
+                result = tavily_search(
+                    key,
+                    "principais notícias de hoje no Brasil e no mundo, tecnologia e inteligência artificial",
+                    max_results=6
+                )
+                chunks = []
+                if result.get("answer"):
+                    chunks.append(result["answer"])
+                for item in result.get("results", [])[:5]:
+                    chunks.append("• " + item.get("title", "Notícia") + "\n  " + item.get("content", ""))
+                message = "\n\n".join(chunks) or "A pesquisa não retornou notícias."
+            except Exception as exc:
+                message = "Não foi possível atualizar notícias: " + str(exc)
+            try:
+                self.app.root.after(0, lambda value=message: self._replace_news(value))
+            except Exception:
+                pass
+
+        threading.Thread(target=worker, daemon=True, name="JARVIS-Daily-News").start()
+
+    def _replace_news(self, message):
+        if self.brief_text is None or not self.brief_text.winfo_exists():
+            return
+        content = self.brief_text.get("1.0", "end")
+        marker = "NOTÍCIAS E TECNOLOGIA\n"
+        start = content.find(marker)
+        if start < 0:
+            return
+        body_start = start + len(marker)
+        end = content.find("\n\nCLIMA\n", body_start)
+        if end < 0:
+            return
+        self.brief_text.configure(state="normal")
+        self.brief_text.delete("1.0", "end")
+        self.brief_text.insert("end", content[:body_start])
+        self.brief_text.insert("end", message.rstrip())
+        self.brief_text.insert("end", content[end:])
+        self.brief_text.configure(state="disabled")
+
+    def _collapse_brief(self):
+        if self.brief is not None and self.brief.winfo_exists():
+            self.brief.destroy()
+        self.brief = None
+        self.brief_text = None
+
+    def close(self):
+        self._collapse_brief()
+        if self.dock is not None and self.dock.winfo_exists():
+            self.dock.destroy()
+        self.dock = None
