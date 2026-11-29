@@ -18,12 +18,21 @@ internal object JarvisMemoryStore {
     private const val FACTS_KEY = "fatos"
     private const val UI_MIGRATION_KEY = "ui_memory_migrated"
 
+    /**
+     * Lê somente do armazenamento criptografado. Se o Keystore ou a migração
+     * falhar, retorna null e preserva os dados legados para uma tentativa futura.
+     */
     @Synchronized
-    fun entries(context: Context): List<MemoryFactEntry> {
+    fun readEntries(context: Context): List<MemoryFactEntry>? {
         val app = context.applicationContext
-        val secure = encryptedPreferences(app) ?: return readLegacyEntries(app)
-        return readOrMigrate(app, secure) ?: readLegacyEntries(app)
+        val secure = encryptedPreferences(app) ?: return null
+        return readOrMigrate(app, secure)
     }
+
+    /** Compatibilidade para consumidores que preferem lista vazia a uma falha explícita. */
+    @Synchronized
+    fun entries(context: Context): List<MemoryFactEntry> =
+        readEntries(context) ?: emptyList()
 
     @Synchronized
     fun facts(context: Context): List<String> = entries(context).map { it.text }
@@ -135,15 +144,6 @@ internal object JarvisMemoryStore {
             }
         }
         return normalized
-    }
-
-    private fun readLegacyEntries(context: Context): List<MemoryFactEntry> {
-        val raw = try {
-            context.getSharedPreferences(LEGACY_PREFERENCES, Context.MODE_PRIVATE).getString(FACTS_KEY, null)
-        } catch (_: Exception) {
-            null
-        } ?: return emptyList()
-        return decode(raw) ?: emptyList()
     }
 
     private fun decode(raw: String): List<MemoryFactEntry>? {
