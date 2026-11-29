@@ -1643,7 +1643,7 @@ class JarvisApp:
     def try_productivity_command(self, prompt):
         """Route explicit spoken/typed requests to the local productivity hub."""
         match = re.match(
-            r"^(?:jarvis[, ]*)?(?:abra|abrir|abre|mostre|mostrar)\\s+(?:a\\s+|o\\s+)?"
+            r"^(?:jarvis[, ]*)?(?:abra|abrir|abre|mostre|mostrar)\s+(?:a\s+|o\s+)?"
             r"(central de produtividade|ferramentas|notas|tarefas|calculadora|foco|temporizador|copiados)$",
             prompt.strip(), re.I
         )
