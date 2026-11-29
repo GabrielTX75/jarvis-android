@@ -118,8 +118,13 @@ assert 'atualizarStatus("Ouvi:' not in SERVICE, "A notificação não deve expor
 assert "fun decide(readResult: Int)" in AUDIO_POLICY
 assert "negativeReadResultsRequestRecorderRecovery" in AUDIO_POLICY_TEST
 
-# Memória factual: migração segura, sem apagar a cópia antiga antes do commit criptografado.
+# Memória factual: migração segura e falha fechada quando o armazenamento protegido não pode ser lido.
 assert "EncryptedSharedPreferences.create" in MEMORY_STORE
+assert "fun readEntries(context: Context): List<MemoryFactEntry>?" in MEMORY_STORE
+assert "readEntries(context) ?: emptyList()" in MEMORY_STORE
+assert "return readLegacyEntries(app)" not in MEMORY_STORE
+assert "JarvisMemoryStore.readEntries(this@MainActivity)" in ACTIVITY
+assert "O armazenamento protegido está indisponível" in ACTIVITY
 assert "secure.edit().putString(FACTS_KEY" in MEMORY_STORE
 assert "legacy.edit().remove(FACTS_KEY).commit()" in MEMORY_STORE
 assert "JarvisMemoryStore.facts(ctx)" in ACTIONS
