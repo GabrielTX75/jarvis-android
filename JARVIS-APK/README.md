@@ -1,13 +1,14 @@
 # JARVIS APK — Android primeiro
 
 ## Objetivo
-Construir a primeira versão utilizável do JARVIS para Android, priorizando o Samsung Galaxy A06 e fluxos de desenvolvimento/uso pelo celular. O APK mantém memória, histórico, projetos e credenciais locais por padrão. Não há sincronização automática com a futura versão Windows; a continuidade entre dispositivos ocorre por backup e restauração manual validados.
+Construir a primeira versão utilizável do JARVIS para Android, priorizando o Samsung Galaxy A06 e fluxos de desenvolvimento/uso pelo celular. O APK deve operar offline com armazenamento local como fonte de verdade. A arquitetura aceita sincronização opcional APK↔EXE por Supabase, ativada explicitamente pelo usuário; o serviço de sincronização ainda não está implementado. Até lá, a continuidade entre dispositivos ocorre por backup e restauração manual validados. Credenciais permanecem próprias de cada dispositivo e nunca são sincronizadas.
 
 ## Capacidades previstas
 - Conversa em português brasileiro por voz e texto, com interrupção, repetição da resposta, controle de velocidade/voz e estados reais (iniciando, pronto, ouvindo, transcrevendo, processando, falando, aguardando confirmação, online, offline e erro).
 - IA online por endpoint compatível com OpenAI; o APK agora sugere Groq (`https://api.groq.com/openai/v1/chat/completions`) e o modelo `openai/gpt-oss-120b` como configuração inicial. A chave é inserida pelo usuário e guardada no armazenamento criptografado do Android; não está embutida no APK. Fallback automático entre provedores ainda não foi implementado.
 - Modo local/offline para funções que realmente possam rodar no aparelho: notas, tarefas, cálculos, histórico local e, após avaliação de desempenho, modelo compacto opcional. O A06 não deve ser tratado como capaz de executar modelos grandes.
-- Memória e histórico locais neste aparelho, com controles para visualizar, exportar e apagar dados. Não sincroniza com outros dispositivos.
+- Memória e histórico locais neste aparelho, com controles para visualizar, exportar e apagar dados. Meta arquitetural: SQLite/Room local como fonte de verdade offline e sincronização APK↔EXE opcional via Supabase, somente com opt-in; ainda não implementada. Credenciais nunca são sincronizadas.
+- Estado atual de persistência: fatos de memória em `EncryptedSharedPreferences`; notas, tarefas e histórico em `localStorage` do WebView. A migração completa para SQLite/Room ainda está pendente.
 - Visão de tela sob comando explícito (“olhe minha tela”), usando APIs Android adequadas, OCR/acessibilidade e captura autorizada; indicador visível durante captura e botão de parar.
 - Ferramentas Android com permissões mínimas: abrir apps por allowlist, pesquisar, calendário/lembretes, arquivos escolhidos pelo usuário e compartilhamento.
 - Notas, tarefas, documentos, leitura/OCR de imagens, pesquisa com fontes, estudo, escrita, planejamento, análise e ajuda com código.
