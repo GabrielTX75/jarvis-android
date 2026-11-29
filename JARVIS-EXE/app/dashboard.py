@@ -36,6 +36,7 @@ from money_lab import MoneyLab
 from security_lab import SecurityLab
 from internal_browser import InternalBrowser
 from desktop_control import DesktopControlWindow
+from desktop_dock import DesktopDock
 
 try:
     from winotify import Notification, audio
@@ -143,6 +144,7 @@ class JarvisApp:
         self.connection = tk.StringVar(value="IA NÃO CONFIGURADA")
         self.location = tk.StringVar(value="Localização: não configurada")
         self._build()
+        self.desktop_dock = DesktopDock(self, APP_DIR / "daily_briefing_state.json")
         self.ai_state.set("IA: configurada" if (keyring.get_password("JARVIS", "groq_key") or keyring.get_password("JARVIS", "api_key") or keyring.get_password("JARVIS", "gemini_key")) else "IA: não configurada")
         self.location.set("Localização: " + (self.config.get("location_label") or "não configurada"))
         self._tick()
@@ -548,6 +550,10 @@ class JarvisApp:
         if not prompt or self.busy:
             return
         self.entry.delete(0, "end")
+        try:
+            self.desktop_dock.on_first_user_call()
+        except Exception as exc:
+            self.add("BRIEFING DIÁRIO", "Não foi possível abrir o briefing: " + str(exc), True)
         self.add("VOCÊ", prompt)
         if self._handle_pending_voice_confirmation(prompt):
             return
@@ -1636,6 +1642,10 @@ class JarvisApp:
     def close(self):
         self.voice_stop_event.set()
         self.voice_resume_event.set()
+        try:
+            self.desktop_dock.close()
+        except Exception:
+            pass
         self.root.destroy()
 
 
