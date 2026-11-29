@@ -291,14 +291,18 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
             return VaultPinVerifier.verify(pin, encoded)
         }
 
-        @JavascriptInterface fun getMemoryFacts(): String = try {
-            val array = JSONArray()
-            JarvisMemoryStore.entries(this@MainActivity).forEach { entry ->
-                array.put(JSONObject().put("text", entry.text).put("createdAt", entry.createdAt))
+        @JavascriptInterface fun getMemoryFacts(): String {
+            return try {
+                // Vazio inválido sinaliza falha; nunca confundir erro de leitura com memória vazia.
+                val entries = JarvisMemoryStore.readEntries(this@MainActivity) ?: return ""
+                val array = JSONArray()
+                entries.forEach { entry ->
+                    array.put(JSONObject().put("text", entry.text).put("createdAt", entry.createdAt))
+                }
+                array.toString()
+            } catch (_: Exception) {
+                ""
             }
-            array.toString()
-        } catch (_: Exception) {
-            "[]"
         }
 
         @JavascriptInterface fun importLegacyMemory(factsJson: String): Boolean {
@@ -331,7 +335,12 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
         }
 
         @JavascriptInterface fun clearMemoryFacts(ignored: String, requestId: String) {
-            if (JarvisMemoryStore.facts(this@MainActivity).isEmpty()) {
+            val current = JarvisMemoryStore.readEntries(this@MainActivity)
+            if (current == null) {
+                actionResult(requestId, false, "O armazenamento protegido está indisponível. Nenhuma memória foi alterada.")
+                return
+            }
+            if (current.isEmpty()) {
                 actionResult(requestId, false, "Não há memórias para apagar.")
                 return
             }
