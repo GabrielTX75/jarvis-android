@@ -26,12 +26,13 @@ JARVIS é um assistente pessoal multimodal e orientado a tarefas. Deve entender 
 - Sem previsão garantida, informação inventada ou fonte fictícia.
 
 ## 4. Memória, histórico e dados locais
-- Memória pessoal, preferências, histórico, tarefas, notas e projetos ficam locais em cada dispositivo por padrão.
-- Decisão atual: não sincronizar automaticamente memória ou dados pessoais entre APK e EXE. Cada cliente mantém seu próprio armazenamento e suas próprias credenciais.
-- Continuidade entre dispositivos ocorre por exportação/importação manual validada, quando disponível; não enviar memórias pessoais ao backend compartilhado.
-- Operação offline deve continuar disponível para leitura e edição dos dados locais.
+- Memória pessoal, preferências, histórico, tarefas, notas e projetos usam armazenamento local como fonte de verdade em cada dispositivo; as funções locais continuam disponíveis offline.
+- Arquitetura aceita SQLite local como base principal (Room no Android e adaptador SQLite no Windows). A migração dos formatos atuais para essa base é uma etapa de implementação, não um recurso já concluído.
+- Supabase/PostgreSQL é uma camada opcional para autenticação e sincronização APK↔EXE, ativada somente por opt-in explícito. Quando habilitada, alterações offline ficam em fila e sincronizam após reconexão.
+- A sincronização deve usar isolamento por usuário/dispositivo, HTTPS, versionamento, resolução explícita de conflitos, exclusões/tombstones verificáveis e possibilidade de revogar o vínculo. Credenciais de provedores de IA, PINs e tokens nunca são sincronizados.
+- Exportação/importação manual validada permanece disponível como mecanismo independente de continuidade entre dispositivos.
+- Estado atual: fatos de memória do APK usam `EncryptedSharedPreferences`; notas, tarefas e histórico usam `localStorage` do WebView; a memória do EXE usa armazenamento local protegido por DPAPI. SQLite/Room e sincronização Supabase ainda não estão implementados.
 - Controles para visualizar, editar, exportar e excluir; backup e restauração devem preservar os dados em caso de falha.
-- Qualquer futura sincronização entre dispositivos exige uma decisão explícita separada, adesão voluntária, criptografia, versionamento, resolução de conflitos e exclusão verificável.
 - Evitar guardar dados sensíveis sem necessidade; segredos e credenciais não são fatos de memória.
 
 ## 5. Agentes e ferramentas
