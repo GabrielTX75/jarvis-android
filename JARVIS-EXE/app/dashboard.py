@@ -115,6 +115,7 @@ class JarvisApp:
         self.command_router.register("vscode", self.try_vscode_command, priority=5)
         self.command_router.register("project_tasks", self.try_project_task_command, priority=6)
         self.command_router.register("reminders", self.try_reminder_command, priority=10)
+        self.command_router.register("productivity", self.try_productivity_command, priority=8)
         self.command_router.register("browser", self.try_browser_command, priority=20)
         self.modules = ModuleRegistry()
         self.modules.register(ModuleStatus("ai", "IA conversacional", ("chat",), True, "Usa o provedor configurado"))
@@ -1639,6 +1640,27 @@ class JarvisApp:
         except Exception as exc:
             messagebox.showerror("Visão / OCR", str(exc))
 
+    def try_productivity_command(self, prompt):
+        """Route explicit spoken/typed requests to the local productivity hub."""
+        match = re.match(
+            r"^(?:jarvis[, ]*)?(?:abra|abrir|abre|mostre|mostrar)\\s+(?:a\\s+|o\\s+)?"
+            r"(central de produtividade|ferramentas|notas|tarefas|calculadora|foco|temporizador|copiados)$",
+            prompt.strip(), re.I
+        )
+        if not match:
+            return False
+        target = match.group(1).lower()
+        hub = self.open_productivity_hub()
+        tabs = {
+            "central de produtividade": "Notas", "ferramentas": "Notas",
+            "notas": "Notas", "tarefas": "Tarefas", "calculadora": "Calculadora",
+            "foco": "Foco", "temporizador": "Foco", "copiados": "Copiados"
+        }
+        if hub is not None:
+            hub.select_tab(tabs[target])
+            self.add("JARVIS", "Abrindo " + tabs[target].lower() + " na Central de Produtividade.")
+        return True
+
     def open_productivity_hub(self):
         """Open the local productivity tools without requiring an API key."""
         try:
@@ -1647,14 +1669,16 @@ class JarvisApp:
             if current is not None and current.window.winfo_exists():
                 current.window.deiconify()
                 current.window.lift()
-                return
+                return current
             self.productivity_hub = ProductivityHub(
                 self.root,
                 APP_DIR / "productivity_tools.json",
                 on_status=lambda message: self.add("PRODUTIVIDADE", message)
             )
+            return self.productivity_hub
         except Exception as exc:
             messagebox.showerror("Ferramentas do JARVIS", str(exc))
+            return None
 
     def close(self):
         self.voice_stop_event.set()
