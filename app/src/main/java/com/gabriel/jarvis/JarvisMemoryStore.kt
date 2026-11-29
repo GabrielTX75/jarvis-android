@@ -35,7 +35,8 @@ internal object JarvisMemoryStore {
         readEntries(context) ?: emptyList()
 
     @Synchronized
-    fun facts(context: Context): List<String> = entries(context).map { it.text }
+    fun facts(context: Context): List<String>? =
+        readEntries(context)?.map { it.text }
 
     @Synchronized
     fun add(context: Context, fact: String): Boolean {
