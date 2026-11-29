@@ -104,6 +104,11 @@ class ProductivityHub:
         self._build_calculator_tab()
         self._build_clipboard_tab()
 
+    def select_tab(self, name):
+        labels = ["Notas", "Tarefas", "Foco", "Calculadora", "Copiados"]
+        if name in labels:
+            self.tabs.select(labels.index(name))
+
     def _tab(self, name):
         frame = tk.Frame(self.tabs, bg="#071827", padx=14, pady=14)
         self.tabs.add(frame, text=name)
