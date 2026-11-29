@@ -35,7 +35,11 @@ internal object JarvisMemoryStore {
         readEntries(context) ?: emptyList()
 
     @Synchronized
-    fun facts(context: Context): List<String>? =
+    fun facts(context: Context): List<String> = entries(context).map { it.text }
+
+    /** Variante que diferencia armazenamento indisponível de memória vazia. */
+    @Synchronized
+    fun factsOrNull(context: Context): List<String>? =
         readEntries(context)?.map { it.text }
 
     @Synchronized
