@@ -296,14 +296,14 @@ class JarvisApp:
         center.grid_rowconfigure(1, weight=1)
 
         hero = tk.Frame(
-            center, bg="#041522", height=176,
+            center, bg="#02091e", height=310,
             highlightthickness=1, highlightbackground="#17617c"
         )
         hero.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         hero.grid_propagate(False)
         hero.grid_columnconfigure(0, weight=1)
         hero.grid_rowconfigure(0, weight=1)
-        self.hero = tk.Canvas(hero, bg="#041522", highlightthickness=0, height=176)
+        self.hero = tk.Canvas(hero, bg="#02091e", highlightthickness=0, height=310)
         self.hero.grid(row=0, column=0, sticky="nsew")
         self.hero.bind("<Configure>", lambda _e: self.draw_core())
         self.hero.bind("<Button-1>", lambda _e: self.focus_chat())
@@ -431,51 +431,87 @@ class JarvisApp:
         style.map("Jarvis.TButton", background=[("active", "#19425d")])
 
     def draw_core(self):
-        """Draw a lightweight animated status core that adapts to the hero panel."""
+        """Render a rotating blue particle sphere inspired by the JARVIS hologram."""
         if not hasattr(self, "hero"):
             return
+        import math
+
         canvas = self.hero
         canvas.delete("all")
-        width = max(canvas.winfo_width(), 420)
-        height = max(canvas.winfo_height(), 150)
-        for x in range(0, width, 36):
-            canvas.create_line(x, 0, x, height, fill="#092237")
-        for y in range(0, height, 30):
-            canvas.create_line(0, y, width, y, fill="#092237")
+        width = max(canvas.winfo_width(), 480)
+        height = max(canvas.winfo_height(), 260)
+        cx, cy = width * 0.5, height * 0.53
+        radius = min(height * 0.37, width * 0.22, 132)
+        phase = self.hero_phase * 0.018
 
-        canvas.create_text(24, 27, anchor="nw", text="CENTRAL DE INTELIGÊNCIA",
-                           fill=CYAN, font=("Segoe UI", 8, "bold"))
-        canvas.create_text(24, 58, anchor="nw", text="Tudo pronto para ajudar.",
-                           fill=TEXT, font=("Segoe UI", 17, "bold"))
-        canvas.create_text(24, 91, anchor="nw",
-                           text="Converse, crie projetos ou peça uma análise.",
-                           fill=MUTED, font=("Segoe UI", 9))
-        canvas.create_text(24, height - 22, anchor="sw",
-                           text="IA  •  VOZ  •  PROJETOS  •  FERRAMENTAS",
-                           fill="#6f9bb2", font=("Segoe UI", 7, "bold"))
+        # Deep-blue HUD background with a subtle technical grid.
+        for x in range(0, width, 42):
+            canvas.create_line(x, 0, x, height, fill="#07172d")
+        for y in range(0, height, 34):
+            canvas.create_line(0, y, width, y, fill="#07172d")
 
-        cx, cy = width - 112, height / 2
-        pulse = (self.hero_phase % 24) / 24
-        outer = 43 + pulse * 5
-        for radius, color, line_width in [
-            (outer + 18, "#10445e", 1), (outer, "#14708e", 1),
-            (29, BLUE, 1), (19, CYAN, 2)
-        ]:
-            canvas.create_oval(cx-radius, cy-radius, cx+radius, cy+radius,
-                               outline=color, width=line_width)
-        canvas.create_oval(cx-11, cy-11, cx+11, cy+11,
-                           fill="#0b7898", outline=CYAN, width=1)
-        canvas.create_text(cx, cy, text="J", fill="#f0fdff",
-                           font=("Segoe UI", 15, "bold"))
-        import math
-        for index in range(4):
-            angle = self.hero_phase * .055 + index * (math.tau / 4)
-            px = cx + math.cos(angle) * (outer + 18)
-            py = cy + math.sin(angle) * (outer + 18)
-            canvas.create_oval(px-2.5, py-2.5, px+2.5, py+2.5,
-                               fill=CYAN, outline="")
-        self.hero_phase = (self.hero_phase + 1) % 240
-        self.root.after(100, self.draw_core)
+        # Concentric holographic guide rings.
+        for factor, color in ((1.38, "#0a3158"), (1.22, "#0b4778"), (1.08, "#103c70")):
+            r = radius * factor
+            canvas.create_oval(cx-r, cy-r, cx+r, cy+r, outline=color, width=1)
+        canvas.create_oval(cx-radius*1.48, cy-radius*.38,
+                           cx+radius*1.48, cy+radius*.38,
+                           outline="#0b4778", width=1)
+
+        # Fibonacci-distributed points projected onto a rotating sphere.
+        points = []
+        count = 116
+        golden = math.pi * (3.0 - math.sqrt(5.0))
+        for index in range(count):
+            y = 1 - (index / float(count - 1)) * 2
+            ring = math.sqrt(max(0.0, 1 - y*y))
+            angle = golden * index + phase
+            x = math.cos(angle) * ring
+            z = math.sin(angle) * ring
+            depth = z * math.cos(0.28) - y * math.sin(0.28)
+            vertical = z * math.sin(0.28) + y * math.cos(0.28)
+            px = cx + x * radius
+            py = cy + vertical * radius
+            points.append((px, py, depth, index))
+
+        # Draw a restrained web of links between nearby particles.
+        for i, (x1, y1, d1, _) in enumerate(points):
+            for x2, y2, d2, _ in points[i+1:]:
+                dx, dy = x2-x1, y2-y1
+                distance = math.hypot(dx, dy)
+                if distance < radius * 0.39 and (d1 + d2) > -0.45:
+                    shade = "#12528b" if (d1 + d2) < 0.55 else "#1685d8"
+                    canvas.create_line(x1, y1, x2, y2, fill=shade, width=1)
+
+        # Particle glow and depth cue.
+        for px, py, depth, index in points:
+            if depth < -0.35:
+                color, size = "#15508a", 1.2
+            elif depth < 0.35:
+                color, size = "#1688e8", 1.7
+            else:
+                color, size = "#43d9ff", 2.2
+            pulse = 0.6 if (index + self.hero_phase) % 9 == 0 else 0
+            dot = size + pulse
+            canvas.create_oval(px-dot, py-dot, px+dot, py+dot,
+                               fill=color, outline="")
+
+        # Moving orbital markers make the sphere feel alive.
+        for orbit in range(3):
+            angle = phase * (1.0 + orbit * 0.18) + orbit * (math.tau / 3)
+            ox = cx + math.cos(angle) * radius * 1.34
+            oy = cy + math.sin(angle) * radius * 0.42
+            canvas.create_oval(ox-3, oy-3, ox+3, oy+3,
+                               fill="#66eaff", outline="")
+
+        canvas.create_text(cx, 25, text="J.A.R.V.I.S",
+                           fill="#f1f8ff", font=("Segoe UI", 25, "bold"))
+        current_status = str(self.status.get()).upper()
+        status_color = "#31e58d" if "PRONTO" in current_status or "ONLINE" in current_status else "#43d9ff"
+        canvas.create_text(cx, height-18, text=current_status,
+                           fill=status_color, font=("Segoe UI", 8, "bold"))
+        self.hero_phase = (self.hero_phase + 1) % 10000
+        self.root.after(90, self.draw_core)
 
     def _tick(self):
         now = time.localtime()
