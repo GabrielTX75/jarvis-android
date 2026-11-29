@@ -150,7 +150,7 @@ object Acoes {
             estilo(ctx) + catalogo + memoria
     }
 
-    private fun fatos(ctx: Context): List<String>? = JarvisMemoryStore.facts(ctx)
+    private fun fatos(ctx: Context): List<String>? = JarvisMemoryStore.factsOrNull(ctx)
 
     /** Executa uma ação simples e devolve a frase que deve ser falada. */
     fun executar(ctx: Context, acao: String, args: JSONObject): String = try {
