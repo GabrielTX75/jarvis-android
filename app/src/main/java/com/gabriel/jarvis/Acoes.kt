@@ -137,7 +137,11 @@ object Acoes {
     /** Prompt do sistema, com os fatos que o senhor pediu para lembrar. */
     fun prompt(ctx: Context): String {
         val fatos = fatos(ctx)
-        val memoria = if (fatos.isEmpty()) "" else "\n\nFatos que o senhor pediu para lembrar:\n" + fatos.joinToString("\n") { "- $it" }
+        val memoria = when {
+            fatos == null -> "\n\nA memória local está indisponível nesta sessão. Não afirme lembrar fatos pessoais que não estejam no contexto atual."
+            fatos.isEmpty() -> ""
+            else -> "\n\nFatos que o senhor pediu para lembrar:\n" + fatos.joinToString("\n") { "- $it" }
+        }
         return "Você é o JARVIS, um assistente pessoal falado que controla o celular do senhor. " +
             "Responda em português do Brasil, em até 3 frases curtas, sem markdown e sem listas. " +
             "Trate o usuário por senhor. " +
@@ -146,7 +150,7 @@ object Acoes {
             estilo(ctx) + catalogo + memoria
     }
 
-    private fun fatos(ctx: Context): List<String> = JarvisMemoryStore.facts(ctx)
+    private fun fatos(ctx: Context): List<String>? = JarvisMemoryStore.facts(ctx)
 
     /** Executa uma ação simples e devolve a frase que deve ser falada. */
     fun executar(ctx: Context, acao: String, args: JSONObject): String = try {
