@@ -1639,6 +1639,23 @@ class JarvisApp:
         except Exception as exc:
             messagebox.showerror("Visão / OCR", str(exc))
 
+    def open_productivity_hub(self):
+        """Open the local productivity tools without requiring an API key."""
+        try:
+            from desktop_productivity import ProductivityHub
+            current = getattr(self, "productivity_hub", None)
+            if current is not None and current.window.winfo_exists():
+                current.window.deiconify()
+                current.window.lift()
+                return
+            self.productivity_hub = ProductivityHub(
+                self.root,
+                APP_DIR / "productivity_tools.json",
+                on_status=lambda message: self.add("PRODUTIVIDADE", message)
+            )
+        except Exception as exc:
+            messagebox.showerror("Ferramentas do JARVIS", str(exc))
+
     def close(self):
         self.voice_stop_event.set()
         self.voice_resume_event.set()
