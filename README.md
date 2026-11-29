@@ -46,7 +46,7 @@ O projeto requer acesso à internet para baixar dependências Gradle na primeira
 
 ## Privacidade e segurança
 
-- Notas, tarefas e memórias ficam no armazenamento local do WebView (`localStorage`). Limpar dados do app pode apagá-las; exporte um backup.
+- Fatos de memória do Android são guardados em `EncryptedSharedPreferences`; notas, tarefas e histórico ainda ficam no `localStorage` do WebView. Limpar os dados do app pode apagá-los; exporte um backup. A migração completa para SQLite/Room ainda está pendente.
 - O reconhecimento pode depender de serviços instalados pelo Android e suas políticas de privacidade.
 - O app não escuta quando está em segundo plano; ao sair da tela, o reconhecimento é cancelado.
 - O Modo Sério é um modo de planejamento com ferramentas limitadas, não uma autorização para controlar todo o dispositivo.
