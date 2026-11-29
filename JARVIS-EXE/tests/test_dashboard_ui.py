@@ -61,7 +61,9 @@ class DashboardInterfaceTests(unittest.TestCase):
         hero_source = ast.get_source_segment(self.source, self.methods["draw_core"])
         self.assertIn("canvas.winfo_width()", hero_source)
         self.assertIn("canvas.winfo_height()", hero_source)
-        self.assertIn("self.root.after(100, self.draw_core)", hero_source)
+        self.assertIn("self.root.after(90, self.draw_core)", hero_source)
+        self.assertIn("Fibonacci-distributed points", hero_source)
+        self.assertIn("J.A.R.V.I.S", hero_source)
 
     def test_accessible_scrollbar_is_attached_to_conversation(self):
         build_source = ast.get_source_segment(self.source, self.methods["_build"])
