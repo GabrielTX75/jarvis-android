@@ -253,14 +253,14 @@ class DesktopDock:
         if self.brief_text is None or not self.brief_text.winfo_exists():
             return
         content = self.brief_text.get("1.0", "end")
-        marker = heading + "\\n"
+        marker = heading + "\n"
         start = content.find(marker)
         if start < 0:
             return
         body_start = start + len(marker)
-        end = content.find("\\n\\n", body_start)
+        end = content.find("\n\n", body_start)
         if end < 0:
-            end = len(content.rstrip("\\n"))
+            end = len(content.rstrip("\n"))
         self.brief_text.configure(state="normal")
         self.brief_text.delete("1.0", "end")
         self.brief_text.insert("end", content[:body_start])
