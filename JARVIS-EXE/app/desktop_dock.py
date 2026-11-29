@@ -24,6 +24,9 @@ class DesktopDock:
         self.brief = None
         self.brief_text = None
         self.news_status = None
+        self.voice_button = None
+        self._announcement_queue = []
+        self._announcement_active = False
         self._build_dock()
 
     def _load_state(self):
@@ -68,6 +71,14 @@ class DesktopDock:
                       activeforeground="white", relief="flat", bd=0,
                       padx=8, pady=7, font=("Segoe UI", 8, "bold")
                       ).pack(side="left", padx=2, pady=7)
+        self.voice_button = tk.Button(
+            shell, text="", command=self._toggle_announcements, cursor="hand2",
+            bg="#123d58", fg=TEXT, activebackground="#14506d",
+            activeforeground="white", relief="flat", bd=0,
+            padx=7, pady=7, font=("Segoe UI", 8, "bold")
+        )
+        self.voice_button.pack(side="left", padx=(4, 2), pady=7)
+        self._update_voice_button()
         self.clock_label = tk.Label(shell, text="", bg=BG, fg=MUTED,
                                     font=("Segoe UI", 9, "bold"), padx=8)
         self.clock_label.pack(side="right")
@@ -83,6 +94,87 @@ class DesktopDock:
     def _open_music(self):
         import webbrowser
         webbrowser.open("https://open.spotify.com/")
+
+    def _announcements_enabled(self):
+        return bool(self.state.get("voice_announcements", True))
+
+    def _update_voice_button(self):
+        if self.voice_button is not None and self.voice_button.winfo_exists():
+            label = "VOZ ON" if self._announcements_enabled() else "VOZ OFF"
+            self.voice_button.configure(text=label)
+
+    def _toggle_announcements(self):
+        enabled = not self._announcements_enabled()
+        self.state["voice_announcements"] = enabled
+        self._save_state()
+        self._update_voice_button()
+        if enabled:
+            self._queue_announcement("Narração dos painéis do JARVIS ativada.")
+        else:
+            self._announcement_queue.clear()
+            self.app.add("JARVIS", "Narração dos painéis desativada. A barra continua funcionando.")
+
+    def _queue_announcement(self, message):
+        if not self._announcements_enabled():
+            return
+        message = " ".join(str(message or "").split()).strip()
+        if not message:
+            return
+        self._announcement_queue.append(message[:650])
+        self._speak_next_announcement()
+
+    def _speak_next_announcement(self):
+        if self._announcement_active or not self._announcement_queue:
+            return
+        try:
+            if not self.app.root.winfo_exists():
+                return
+            if getattr(self.app, "speech_active", False):
+                self.app.root.after(300, self._speak_next_announcement)
+                return
+            message = self._announcement_queue.pop(0)
+            self._announcement_active = True
+            self.app.speak(message)
+            self.app.root.after(250, self._watch_announcement)
+        except Exception:
+            self._announcement_active = False
+
+    def _watch_announcement(self):
+        try:
+            if not self.app.root.winfo_exists():
+                self._announcement_active = False
+                return
+            if getattr(self.app, "speech_active", False):
+                self.app.root.after(250, self._watch_announcement)
+                return
+            self._announcement_active = False
+            if self._announcement_queue:
+                self.app.root.after(100, self._speak_next_announcement)
+        except Exception:
+            self._announcement_active = False
+
+    def _on_news_loaded(self, message):
+        self._replace_news(message)
+        title = next(
+            (line[2:].strip() for line in str(message).splitlines()
+             if line.startswith("• ") and len(line) > 2),
+            ""
+        )
+        if title:
+            self._queue_announcement("Notícias e tecnologia atualizadas. Destaque: " + title)
+        elif "indisponíveis" in str(message).lower() or "não foi possível" in str(message).lower():
+            self._queue_announcement("Não consegui atualizar as notícias agora. A seção está disponível no painel.")
+
+    def _on_weather_loaded(self, message):
+        self._replace_section("CLIMA", message)
+        text = str(message)
+        if "não foi possível" in text.lower():
+            self._queue_announcement("Não consegui atualizar o clima agora.")
+        elif "configure sua cidade" in text.lower():
+            self._queue_announcement("Para mostrar o clima, configure sua cidade nas configurações do JARVIS.")
+        else:
+            short = text.split(" — ", 1)[-1].split("; ", 1)[0]
+            self._queue_announcement("Clima atualizado. " + short)
 
     def on_first_user_call(self):
         today = datetime.now().date().isoformat()
@@ -131,6 +223,17 @@ class DesktopDock:
             self._save_state()
         self._load_news_async()
         self._load_weather_async()
+        agenda = self._agenda_text()
+        if agenda.startswith("Nenhum compromisso"):
+            agenda_summary = "Você não tem compromissos futuros cadastrados."
+        elif agenda.startswith("Não foi possível"):
+            agenda_summary = "Não consegui consultar sua agenda local."
+        else:
+            agenda_summary = "Sua agenda tem estes próximos itens: " + agenda.replace("\n", ". ")
+        self._queue_announcement(
+            "Briefing diário aberto. " + agenda_summary +
+            " Estou carregando notícias e clima. A barra de atalhos continua no topo."
+        )
 
     def _insert(self, heading, body):
         self.brief_text.insert("end", heading + "\n", "heading")
@@ -191,7 +294,7 @@ class DesktopDock:
             except Exception as exc:
                 message = "Não foi possível atualizar notícias: " + str(exc)
             try:
-                self.app.root.after(0, lambda value=message: self._replace_news(value))
+                self.app.root.after(0, lambda value=message: self._on_news_loaded(value))
             except Exception:
                 pass
 
@@ -200,7 +303,7 @@ class DesktopDock:
     def _load_weather_async(self):
         city = str(self.app.config.get("location_label") or "").strip()
         if not city:
-            self._replace_section("CLIMA", "Configure sua cidade em Configurações. O JARVIS não usa GPS nem localização automática.")
+            self._on_weather_loaded("Configure sua cidade em Configurações. O JARVIS não usa GPS nem localização automática.")
             return
 
         def worker():
@@ -243,7 +346,7 @@ class DesktopDock:
             except Exception as exc:
                 message = "Não foi possível consultar o clima: " + str(exc)
             try:
-                self.app.root.after(0, lambda value=message: self._replace_section("CLIMA", value))
+                self.app.root.after(0, lambda value=message: self._on_weather_loaded(value))
             except Exception:
                 pass
 
