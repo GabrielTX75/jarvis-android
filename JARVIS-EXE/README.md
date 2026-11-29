@@ -98,7 +98,7 @@ Abra a aba Actions do repositório, selecione Build JARVIS EXE e execute Run wor
 - Interpretação multimodal real de imagens e janelas selecionadas; o fluxo atual integra OCR local de texto capturado.
 - Voz bidirecional contínua e interrupção por voz.
 - Evoluir os oito perfis existentes com ferramentas especializadas e testes de qualidade por tarefa.
-- Criptografia da memória local em repouso, múltiplos perfis realmente isolados e permissões por perfil.
+- Exportação e recuperação de backup criptografado, múltiplos perfis realmente isolados e permissões de memória por perfil.
 - Modo Hacker técnico completo para Red Team/Blue Team em ativos próprios/autorizados, com escopo, evidência mínima, laboratório, correção e reteste. A auditoria local atual é apenas estática e básica.
 - Atualizador com assinatura, backup, validação de integridade e rollback.
 - Testes de segurança, privacidade, desempenho e compatibilidade em Windows real.
