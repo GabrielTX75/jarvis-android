@@ -47,7 +47,7 @@ class DesktopDock:
         self.dock.overrideredirect(True)
         self.dock.configure(bg=BG)
         self.dock.attributes("-topmost", True)
-        width, height = 850, 54
+        width, height = min(980, self.dock.winfo_screenwidth() - 24), 54
         x = max(0, (self.dock.winfo_screenwidth() - width) // 2)
         self.dock.geometry(f"{width}x{height}+{x}+8")
         shell = tk.Frame(self.dock, bg=BG, highlightthickness=1, highlightbackground="#16749a")
@@ -62,6 +62,7 @@ class DesktopDock:
             ("SEGURANÇA", self.app.open_security_lab),
             ("MAPAS", self.app.drive),
             ("AGENDA", self.app.open_reminders),
+            ("FERRAMENTAS", self.app.open_productivity_hub),
             ("NOTÍCIAS", self.show_daily_briefing),
             ("MÚSICA", self._open_music),
         ]
