@@ -235,7 +235,7 @@ class DesktopDock:
                 message = (
                     f"{place.get('name', city)}, {place.get('country', '')} — {description}. "
                     f"Temperatura: {current.get('temperature_2m', '—')} °C; "
-                    f"Sensação térmica: {current.get('apparent_temperature', '—')} °C; ""
+                    f"Sensação térmica: {current.get('apparent_temperature', '—')} °C; "
                     f"umidade: {current.get('relative_humidity_2m', '—')}%; "
                     f"vento: {current.get('wind_speed_10m', '—')} km/h. "
                     f"Atualizado: {current.get('time', 'horário indisponível')}. Fonte: Open-Meteo."
