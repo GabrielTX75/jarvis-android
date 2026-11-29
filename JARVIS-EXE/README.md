@@ -56,6 +56,7 @@ A tela inicial foi reorganizada como uma central de comando em preto/azul/ciano:
 - Os perfis orientam o estilo e o foco da resposta; não concedem permissões extras nem executam ações locais por conta própria.
 - A memória local salva apenas fatos solicitados explicitamente, permite listar e apagar itens e não sincroniza com outros aplicativos.
 - O arquivo local é protegido com Windows DPAPI, vinculado à conta atual do Windows; credenciais e tokens continuam recusados pelo módulo. Arquivos JSON antigos em texto puro são migrados para o formato protegido na primeira leitura. Se a conta/perfil do Windows mudar, o arquivo antigo pode não ser recuperável; faça backup pelo próprio Windows antes de trocar de conta ou reinstalar o sistema.
+- As operações de leitura e gravação usam um bloqueio reentrante por instância, evitando atualizações perdidas quando a thread do chat lê a memória enquanto a interface a altera. Esse bloqueio coordena threads da mesma instância; não coordena duas instâncias/processos independentes usando o mesmo arquivo.
 - Se a memória não puder ser descriptografada, o arquivo é preservado e a conversa com a IA continua sem esse contexto, com um aviso no painel.
 - O fluxo Visão captura a tela somente após autorização, extrai texto localmente via OCR e envia o texto extraído ao histórico. Isso ainda não é compreensão geral de imagens nem observação contínua da tela.
 
@@ -97,7 +98,7 @@ Abra a aba Actions do repositório, selecione Build JARVIS EXE e execute Run wor
 - Interpretação multimodal real de imagens e janelas selecionadas; o fluxo atual integra OCR local de texto capturado.
 - Voz bidirecional contínua e interrupção por voz.
 - Evoluir os oito perfis existentes com ferramentas especializadas e testes de qualidade por tarefa.
-- Criptografia da memória local em repouso, múltiplos perfis realmente isolados e permissões por perfil.
+- Exportação e recuperação de backup criptografado, múltiplos perfis realmente isolados e permissões de memória por perfil.
 - Modo Hacker técnico completo para Red Team/Blue Team em ativos próprios/autorizados, com escopo, evidência mínima, laboratório, correção e reteste. A auditoria local atual é apenas estática e básica.
 - Atualizador com assinatura, backup, validação de integridade e rollback.
 - Testes de segurança, privacidade, desempenho e compatibilidade em Windows real.

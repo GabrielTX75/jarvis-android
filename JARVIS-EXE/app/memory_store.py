@@ -6,6 +6,7 @@ Legacy plaintext JSON is migrated on first read. No plaintext fallback is used.
 import ctypes
 import json
 import os
+import threading
 from pathlib import Path
 
 
@@ -120,6 +121,8 @@ class LocalMemory:
         self.path = Path(path)
         self.max_items = max_items
         self.max_chars = max_chars
+        # The dashboard reads memory from a worker thread while UI actions may write it.
+        self._lock = threading.RLock()
         self._protector = protector or (lambda value: _dpapi_transform(value, decrypt=False))
         self._unprotector = unprotector or (lambda value: _dpapi_transform(value, decrypt=True))
 
@@ -161,33 +164,36 @@ class LocalMemory:
         return data[-self.max_items:]
 
     def list(self):
-        return self._load()
+        with self._lock:
+            return self._load()
 
     def remember(self, fact):
-        value = " ".join(str(fact).split()).strip()
-        if not value:
-            raise ValueError("Informe algo para lembrar.")
-        if len(value) > self.max_chars:
-            raise ValueError(f"A memória aceita até {self.max_chars} caracteres por item.")
-        import re
-        if re.search(r"(?i)\b(api[_ -]?key|senha|password|token|secret|chave privada|private key)\b", value):
-            raise ValueError("Não salve senhas, tokens ou chaves de API na memória do JARVIS.")
-        items = self.list()
-        if value.casefold() not in {item.casefold() for item in items}:
-            items.append(value)
-        self._save(items[-self.max_items:])
-        return value
+        with self._lock:
+            value = " ".join(str(fact).split()).strip()
+            if not value:
+                raise ValueError("Informe algo para lembrar.")
+            if len(value) > self.max_chars:
+                raise ValueError(f"A memória aceita até {self.max_chars} caracteres por item.")
+            import re
+            if re.search(r"(?i)\b(api[_ -]?key|senha|password|token|secret|chave privada|private key)\b", value):
+                raise ValueError("Não salve senhas, tokens ou chaves de API na memória do JARVIS.")
+            items = self.list()
+            if value.casefold() not in {item.casefold() for item in items}:
+                items.append(value)
+            self._save(items[-self.max_items:])
+            return value
 
     def forget(self, index=None):
-        items = self.list()
-        if index is None:
-            self._save([])
-            return len(items)
-        if index < 1 or index > len(items):
-            raise IndexError("Número de memória inválido.")
-        removed = items.pop(index - 1)
-        self._save(items)
-        return removed
+        with self._lock:
+            items = self.list()
+            if index is None:
+                self._save([])
+                return len(items)
+            if index < 1 or index > len(items):
+                raise IndexError("Número de memória inválido.")
+            removed = items.pop(index - 1)
+            self._save(items)
+            return removed
 
     def _save(self, items):
         self.path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 import os
 import tempfile
 import unittest
@@ -105,6 +106,14 @@ class LocalMemoryTests(unittest.TestCase):
             with self.assertRaises(MemoryStorageError):
                 store.list()
             self.assertEqual(path.read_bytes(), original)
+
+    def test_concurrent_remember_calls_do_not_lose_facts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = make_store(Path(folder) / "memory.json")
+            facts = [f"fato concorrente {index}" for index in range(40)]
+            with ThreadPoolExecutor(max_workers=8) as executor:
+                list(executor.map(store.remember, facts))
+            self.assertCountEqual(store.list(), facts)
 
     @unittest.skipUnless(os.name == "nt", "DPAPI real test runs only on Windows")
     def test_default_dpapi_round_trip(self):
