@@ -2,6 +2,8 @@
 import json
 import threading
 import tkinter as tk
+import urllib.parse
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -128,6 +130,7 @@ class DesktopDock:
             self.state["last_briefing_date"] = datetime.now().date().isoformat()
             self._save_state()
         self._load_news_async()
+        self._load_weather_async()
 
     def _insert(self, heading, body):
         self.brief_text.insert("end", heading + "\n", "heading")
@@ -138,7 +141,7 @@ class DesktopDock:
         self.brief_text.delete("1.0", "end")
         self._insert("AGENDA E TAREFAS", self._agenda_text())
         self._insert("NOTÍCIAS E TECNOLOGIA", "Consultando notícias atuais…")
-        self._insert("CLIMA", "Indisponível: ainda não há serviço meteorológico conectado.")
+        self._insert("CLIMA", "Consultando previsão para a cidade configurada…")
         self._insert("TRÂNSITO", "Indisponível: não há fonte de trânsito ou rota em tempo real conectada.")
         self._insert("MAPAS", "Atalho disponível: abre o JARVIS Drive / Google Maps. Localização automática não está ativada.")
         self._insert("ESTUDOS", "Posso abrir a conversa para revisar conteúdos, resolver questões e organizar tarefas.")
@@ -176,7 +179,7 @@ class DesktopDock:
                 from api_services import tavily_search
                 result = tavily_search(
                     key,
-                    "principais notícias de hoje no Brasil e no mundo, tecnologia e inteligência artificial",
+                    "principais notícias de hoje no Brasil e no mundo, tecnologia, inteligência artificial, cibersegurança e esportes",
                     max_results=6
                 )
                 chunks = []
@@ -193,6 +196,77 @@ class DesktopDock:
                 pass
 
         threading.Thread(target=worker, daemon=True, name="JARVIS-Daily-News").start()
+
+    def _load_weather_async(self):
+        city = str(self.app.config.get("location_label") or "").strip()
+        if not city:
+            self._replace_section("CLIMA", "Configure sua cidade em Configurações. O JARVIS não usa GPS nem localização automática.")
+            return
+
+        def worker():
+            try:
+                query = urllib.parse.urlencode({"name": city, "count": 1, "language": "pt", "format": "json"})
+                geo_url = "https://geocoding-api.open-meteo.com/v1/search?" + query
+                with urllib.request.urlopen(geo_url, timeout=12) as response:
+                    geo = json.loads(response.read(300000).decode("utf-8"))
+                places = geo.get("results") or []
+                if not places:
+                    raise RuntimeError("Cidade não encontrada. Confira o nome salvo nas Configurações.")
+                place = places[0]
+                params = urllib.parse.urlencode({
+                    "latitude": place["latitude"], "longitude": place["longitude"],
+                    "current": "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
+                    "timezone": "auto"
+                })
+                with urllib.request.urlopen("https://api.open-meteo.com/v1/forecast?" + params, timeout=12) as response:
+                    forecast = json.loads(response.read(300000).decode("utf-8"))
+                current = forecast.get("current") or {}
+                labels = {
+                    0: "céu limpo", 1: "predominantemente limpo", 2: "parcialmente nublado",
+                    3: "nublado", 45: "nevoeiro", 48: "nevoeiro com gelo",
+                    51: "garoa leve", 53: "garoa moderada", 55: "garoa intensa",
+                    61: "chuva leve", 63: "chuva moderada", 65: "chuva forte",
+                    71: "neve leve", 73: "neve moderada", 75: "neve forte",
+                    80: "pancadas leves", 81: "pancadas moderadas", 82: "pancadas fortes",
+                    95: "trovoadas", 96: "trovoadas com granizo leve", 99: "trovoadas com granizo forte"
+                }
+                code = current.get("weather_code")
+                description = labels.get(code, "condição não classificada")
+                message = (
+                    f"{place.get('name', city)}, {place.get('country', '')} — {description}. "
+                    f"Temperatura: {current.get('temperature_2m', '—')} °C; "
+                    f sensação térmica: {current.get('apparent_temperature', '—')} °C; "
+                    f"umidade: {current.get('relative_humidity_2m', '—')}%; "
+                    f"vento: {current.get('wind_speed_10m', '—')} km/h. "
+                    f"Atualizado: {current.get('time', 'horário indisponível')}. Fonte: Open-Meteo."
+                )
+            except Exception as exc:
+                message = "Não foi possível consultar o clima: " + str(exc)
+            try:
+                self.app.root.after(0, lambda value=message: self._replace_section("CLIMA", value))
+            except Exception:
+                pass
+
+        threading.Thread(target=worker, daemon=True, name="JARVIS-Daily-Weather").start()
+
+    def _replace_section(self, heading, message):
+        if self.brief_text is None or not self.brief_text.winfo_exists():
+            return
+        content = self.brief_text.get("1.0", "end")
+        marker = heading + "\\n"
+        start = content.find(marker)
+        if start < 0:
+            return
+        body_start = start + len(marker)
+        end = content.find("\\n\\n", body_start)
+        if end < 0:
+            end = len(content.rstrip("\\n"))
+        self.brief_text.configure(state="normal")
+        self.brief_text.delete("1.0", "end")
+        self.brief_text.insert("end", content[:body_start])
+        self.brief_text.insert("end", message.rstrip())
+        self.brief_text.insert("end", content[end:])
+        self.brief_text.configure(state="disabled")
 
     def _replace_news(self, message):
         if self.brief_text is None or not self.brief_text.winfo_exists():
