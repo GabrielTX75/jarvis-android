@@ -128,6 +128,7 @@ assert "O armazenamento protegido está indisponível" in ACTIVITY
 assert "secure.edit().putString(FACTS_KEY" in MEMORY_STORE
 assert "legacy.edit().remove(FACTS_KEY).commit()" in MEMORY_STORE
 assert "JarvisMemoryStore.facts(ctx)" in ACTIONS
+assert "A memória local está indisponível nesta sessão" in ACTIONS
 assert "JarvisMemoryStore.add(ctx, limpo)" in ACTIONS
 assert "JarvisMemoryStore.clear(ctx)" in ACTIONS
 assert "keepsOnlyTheMostRecentOneHundredFacts" in MEMORY_POLICY_TEST
