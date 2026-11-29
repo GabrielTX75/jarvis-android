@@ -74,7 +74,7 @@ Os itens abaixo são metas de desenvolvimento, não recursos já concluídos:
 - Palavra de ativação (“Jarvis”), interrupção por voz, reconhecimento offline e retomada da sessão após reinicialização.
 - Visão computacional: captura apenas sob comando, OCR local integrado ao chat e interpretação contextual da janela selecionada.
 - Controle assistido de mouse/teclado com plano visível, confirmação para ações sensíveis, pausa imediata e botão para o usuário assumir o controle.
-- Memória persistente local e protegida, com revisão e controle pelo usuário; sem sincronização com o APK.
+- Memória persistente local e protegida, com revisão e controle pelo usuário. A arquitetura prevê sincronização APK↔EXE opcional via Supabase, com opt-in, criptografia, versionamento e resolução de conflitos; ainda não implementada.
 - Agentes especializados para pesquisa, programação, estudo, escrita, planejamento e análise.
 - JARVIS MONEY: cotações reais com fonte e horário, análise probabilística, backtesting e simulação; sem promessas de lucro nem ordens financeiras automáticas.
 - JARVIS DRIVE: localização consentida, mapas, trânsito, rotas e integração de navegação compatível; sem controle improvisado de direção, aceleração ou frenagem.
