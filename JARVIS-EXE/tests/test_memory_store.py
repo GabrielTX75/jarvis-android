@@ -1,5 +1,6 @@
 import json
-from concurrent.futures import ThreadPoolExecutor
+import multiprocessing
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import os
 import tempfile
 import unittest
@@ -23,6 +24,11 @@ def test_unprotect(value):
 
 def make_store(path, **kwargs):
     return LocalMemory(path, protector=test_protect, unprotector=test_unprotect, **kwargs)
+
+
+def remember_in_fresh_store(arguments):
+    path, fact = arguments
+    return make_store(Path(path)).remember(fact)
 
 
 class LocalMemoryTests(unittest.TestCase):
@@ -107,13 +113,28 @@ class LocalMemoryTests(unittest.TestCase):
                 store.list()
             self.assertEqual(path.read_bytes(), original)
 
-    def test_concurrent_remember_calls_do_not_lose_facts(self):
+    def test_concurrent_instances_in_one_process_do_not_lose_facts(self):
         with tempfile.TemporaryDirectory() as folder:
-            store = make_store(Path(folder) / "memory.json")
+            path = Path(folder) / "memory.json"
             facts = [f"fato concorrente {index}" for index in range(40)]
             with ThreadPoolExecutor(max_workers=8) as executor:
-                list(executor.map(store.remember, facts))
-            self.assertCountEqual(store.list(), facts)
+                list(executor.map(
+                    remember_in_fresh_store,
+                    [(str(path), fact) for fact in facts],
+                ))
+            self.assertCountEqual(make_store(path).list(), facts)
+
+    def test_concurrent_processes_do_not_lose_facts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "memory.json"
+            facts = [f"fato de processo {index}" for index in range(24)]
+            context = multiprocessing.get_context("spawn")
+            with ProcessPoolExecutor(max_workers=4, mp_context=context) as executor:
+                list(executor.map(
+                    remember_in_fresh_store,
+                    [(str(path), fact) for fact in facts],
+                ))
+            self.assertCountEqual(make_store(path).list(), facts)
 
     @unittest.skipUnless(os.name == "nt", "DPAPI real test runs only on Windows")
     def test_default_dpapi_round_trip(self):

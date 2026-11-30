@@ -56,7 +56,7 @@ A tela inicial foi reorganizada como uma central de comando em preto/azul/ciano:
 - Os perfis orientam o estilo e o foco da resposta; não concedem permissões extras nem executam ações locais por conta própria.
 - A memória local salva apenas fatos solicitados explicitamente, permite listar e apagar itens e não sincroniza com outros aplicativos.
 - O arquivo local é protegido com Windows DPAPI, vinculado à conta atual do Windows; credenciais e tokens continuam recusados pelo módulo. Arquivos JSON antigos em texto puro são migrados para o formato protegido na primeira leitura. Se a conta/perfil do Windows mudar, o arquivo antigo pode não ser recuperável; faça backup pelo próprio Windows antes de trocar de conta ou reinstalar o sistema.
-- As operações de leitura e gravação usam um bloqueio reentrante por instância, evitando atualizações perdidas quando a thread do chat lê a memória enquanto a interface a altera. Esse bloqueio coordena threads da mesma instância; não coordena duas instâncias/processos independentes usando o mesmo arquivo.
+- As operações de leitura e gravação usam um bloqueio reentrante compartilhado entre instâncias do mesmo processo e um arquivo lateral `memory.json.lock` para coordenar processos independentes no mesmo computador. No Windows, o bloqueio usa a API de faixa de bytes do sistema; em POSIX, usa `flock` para desenvolvimento e testes. Se não conseguir obter o bloqueio em até 30 segundos, a operação falha sem sobrescrever a memória. O arquivo lateral não contém fatos. Mantenha a memória em disco local do perfil do Windows; unidades de rede ou pastas sincronizadas podem ter semântica de bloqueio diferente. Isso ainda não substitui backup criptografado e recuperação.
 - Se a memória não puder ser descriptografada, o arquivo é preservado e a conversa com a IA continua sem esse contexto, com um aviso no painel.
 - O fluxo Visão captura a tela somente após autorização, extrai texto localmente via OCR e envia o texto extraído ao histórico. Isso ainda não é compreensão geral de imagens nem observação contínua da tela.
 
@@ -107,7 +107,7 @@ Abra a aba Actions do repositório, selecione Build JARVIS EXE e execute Run wor
 O JARVIS não deve invadir terceiros, roubar credenciais, persistir ocultamente, evadir detecção, extrair dados pessoais nem apagar rastros. Ações de risco (pagamento, compra, publicação, exclusão, instalação, privilégios elevados) exigem confirmação explícita. Não contornar autenticação bancária ou controles do Windows.
 
 ## Estado de validação
-O workflow do Windows executa testes unitários, empacota o EXE com PyInstaller e publica o executável na Release `exe-latest` quando o job termina com sucesso. Uma compilação bem-sucedida no CI confirma testes e empacotamento automatizados, mas ainda não substitui o teste manual do executável em um Windows real com microfone, áudio e credenciais configurados.
+O workflow do Windows executa testes unitários e empacota o EXE com PyInstaller em pushes, execuções manuais e pull requests direcionados à branch blueprint. Pull requests recebem apenas permissão de leitura e não publicam releases. A publicação fica em um job separado com permissão `contents:write`, executado somente após testes/build bem-sucedidos: a branch blueprint atualiza `jarvis-exe-branch-latest` e a `main` atualiza `exe-latest`. Uma compilação bem-sucedida no CI confirma testes e empacotamento automatizados, mas ainda não substitui o teste manual do executável em um Windows real com microfone, áudio e credenciais configurados.
 
 
 ## Navegador interno do JARVIS

@@ -5,6 +5,12 @@ on:
     paths:
       - "JARVIS-EXE/**"
       - ".github/workflows/build-exe.yml"
+  pull_request:
+    branches:
+      - "jarvis/blueprint-apk-exe-shared"
+    paths:
+      - "JARVIS-EXE/**"
+      - ".github/workflows/build-exe.yml"
 permissions:
   contents: read
 concurrency:
@@ -14,8 +20,6 @@ jobs:
   test-and-build:
     runs-on: windows-latest
     timeout-minutes: 30
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,6 +33,26 @@ jobs:
         run: python -m unittest discover -s JARVIS-EXE/tests -v
       - name: Build EXE
         run: pyinstaller --noconfirm --clean --onefile --windowed --name JARVIS --collect-all pyttsx3 --collect-all edge_tts --collect-all pygame --hidden-import=pyttsx3.drivers.sapi5 JARVIS-EXE/app/main.py
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-Windows-EXE
+          path: dist/JARVIS.exe
+          retention-days: 14
+
+  publish:
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/jarvis/blueprint-apk-exe-shared' || github.ref == 'refs/heads/main')
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: JARVIS-Windows-EXE
+          path: dist
       - name: Publish development EXE
         if: github.ref == 'refs/heads/jarvis/blueprint-apk-exe-shared'
         uses: softprops/action-gh-release@v2

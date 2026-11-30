@@ -4,14 +4,104 @@ Memory is encrypted at rest with Windows DPAPI for the current Windows user.
 Legacy plaintext JSON is migrated on first read. No plaintext fallback is used.
 """
 import ctypes
+import errno
 import json
 import os
 import threading
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 
 _FILE_HEADER = b"JARVIS-MEMORY-DPAPI-V1\n"
 _UI_FORBIDDEN = 0x1
+_LOCK_TIMEOUT_SECONDS = 30.0
+_LOCK_POLL_SECONDS = 0.05
+_PATH_LOCKS = {}
+_PATH_LOCKS_GUARD = threading.Lock()
+
+
+def _thread_lock_for(path):
+    """Share a re-entrant thread lock across instances using the same file."""
+    key = os.path.normcase(str(Path(path).resolve()))
+    with _PATH_LOCKS_GUARD:
+        lock = _PATH_LOCKS.get(key)
+        if lock is None:
+            lock = threading.RLock()
+            _PATH_LOCKS[key] = lock
+        return lock
+
+
+@contextmanager
+def _interprocess_lock(path):
+    """Serialize access across processes with a persistent sidecar lock file."""
+    lock_path = path.with_name(path.name + ".lock")
+    stream = None
+    backend = None
+    locked = False
+    try:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        stream = lock_path.open("a+b")
+        if os.name == "nt":
+            import msvcrt
+            backend = "windows"
+            # msvcrt locks a byte range starting at the current file position.
+            stream.seek(0, os.SEEK_END)
+            if stream.tell() == 0:
+                stream.write(b"\0")
+                stream.flush()
+        else:
+            try:
+                import fcntl
+            except ImportError as exc:
+                raise MemoryStorageError(
+                    "Este sistema não oferece bloqueio de arquivo compatível."
+                ) from exc
+            backend = "posix"
+
+        deadline = time.monotonic() + _LOCK_TIMEOUT_SECONDS
+        while True:
+            try:
+                if backend == "windows":
+                    stream.seek(0)
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(
+                        stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB
+                    )
+                locked = True
+                break
+            except OSError as exc:
+                if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    raise
+                if time.monotonic() >= deadline:
+                    raise MemoryStorageError(
+                        "A memória está ocupada por outra instância. Tente novamente."
+                    ) from exc
+                time.sleep(_LOCK_POLL_SECONDS)
+
+        yield
+    except MemoryStorageError:
+        raise
+    except OSError as exc:
+        raise MemoryStorageError(
+            "Não foi possível coordenar o acesso à memória local."
+        ) from exc
+    finally:
+        if stream is not None:
+            if locked:
+                try:
+                    if backend == "windows":
+                        import msvcrt
+                        stream.seek(0)
+                        msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+                    elif backend == "posix":
+                        import fcntl
+                        fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+                except OSError:
+                    # Closing the handle also releases the OS lock.
+                    pass
+            stream.close()
 
 
 class MemoryStorageError(RuntimeError):
@@ -121,10 +211,16 @@ class LocalMemory:
         self.path = Path(path)
         self.max_items = max_items
         self.max_chars = max_chars
-        # The dashboard reads memory from a worker thread while UI actions may write it.
-        self._lock = threading.RLock()
+        # Instances in this process share a lock; a sidecar OS lock coordinates processes.
+        self._lock = _thread_lock_for(self.path)
         self._protector = protector or (lambda value: _dpapi_transform(value, decrypt=False))
         self._unprotector = unprotector or (lambda value: _dpapi_transform(value, decrypt=True))
+
+    @contextmanager
+    def _guarded(self):
+        with self._lock:
+            with _interprocess_lock(self.path):
+                yield
 
     def _load(self):
         if not self.path.exists():
@@ -164,11 +260,11 @@ class LocalMemory:
         return data[-self.max_items:]
 
     def list(self):
-        with self._lock:
+        with self._guarded():
             return self._load()
 
     def remember(self, fact):
-        with self._lock:
+        with self._guarded():
             value = " ".join(str(fact).split()).strip()
             if not value:
                 raise ValueError("Informe algo para lembrar.")
@@ -177,15 +273,15 @@ class LocalMemory:
             import re
             if re.search(r"(?i)\b(api[_ -]?key|senha|password|token|secret|chave privada|private key)\b", value):
                 raise ValueError("Não salve senhas, tokens ou chaves de API na memória do JARVIS.")
-            items = self.list()
+            items = self._load()
             if value.casefold() not in {item.casefold() for item in items}:
                 items.append(value)
             self._save(items[-self.max_items:])
             return value
 
     def forget(self, index=None):
-        with self._lock:
-            items = self.list()
+        with self._guarded():
+            items = self._load()
             if index is None:
                 self._save([])
                 return len(items)
