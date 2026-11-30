@@ -31,7 +31,7 @@ JARVIS é um assistente pessoal multimodal e orientado a tarefas. Deve entender 
 - Supabase/PostgreSQL é uma camada opcional para autenticação e sincronização APK↔EXE, ativada somente por opt-in explícito. Quando habilitada, alterações offline ficam em fila e sincronizam após reconexão.
 - A sincronização deve usar isolamento por usuário/dispositivo, HTTPS, versionamento, resolução explícita de conflitos, exclusões/tombstones verificáveis e possibilidade de revogar o vínculo. Credenciais de provedores de IA, PINs e tokens nunca são sincronizados.
 - Exportação/importação manual validada permanece disponível como mecanismo independente de continuidade entre dispositivos.
-- Estado atual: fatos pessoais e anotações do APK usam `EncryptedSharedPreferences` no Android; tarefas e histórico ainda usam `localStorage` do WebView; a memória do EXE usa armazenamento local protegido por DPAPI. SQLite/Room e sincronização Supabase ainda não estão implementados.
+- Estado atual: fatos pessoais do APK e anotações criadas pelas ferramentas de voz usam `EncryptedSharedPreferences`; notas e tarefas gerenciadas pela interface e histórico ainda usam `localStorage` do WebView; a memória do EXE usa armazenamento local protegido por DPAPI. As duas superfícies de notas ainda não estão unificadas. SQLite/Room e sincronização Supabase ainda não estão implementados.
 - Controles para visualizar, editar, exportar e excluir; backup e restauração devem preservar os dados em caso de falha.
 - Evitar guardar dados sensíveis sem necessidade; segredos e credenciais não são fatos de memória.
 
