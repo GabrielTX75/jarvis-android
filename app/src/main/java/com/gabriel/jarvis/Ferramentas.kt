@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.MediaStore
-import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -13,9 +12,6 @@ import java.util.Locale
 
 /** Ferramentas locais, sem chave e sem servidor: calculadora, anotações, lembretes e música. */
 object Ferramentas {
-    private const val ANOTACOES = "jarvis_anotacoes"
-    private const val LISTA = "lista"
-
     /** Calcula uma expressão falada: "2 mais 2", "25 por cento de 80", "raiz de 16", "(3 + 4) vezes 2". */
     fun calcular(expressao: String): String {
         val valor = try {
@@ -124,20 +120,27 @@ object Ferramentas {
         val limpo = texto.trim().take(300)
         if (limpo.isEmpty()) return "O que o senhor quer anotar?"
         val data = SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR")).format(Date())
-        salvarLista(ctx, (lerLista(ctx) + (data + " - " + limpo)).takeLast(100))
-        return "Anotado, senhor."
+        val registro = data + " - " + limpo
+        return if (JarvisNotesStore.add(ctx, registro)) {
+            "Anotado, senhor."
+        } else {
+            "Não consegui confirmar o salvamento da anotação no armazenamento protegido."
+        }
     }
 
     fun lerAnotacoes(ctx: Context): String {
-        val lista = lerLista(ctx)
+        val lista = JarvisNotesStore.read(ctx)
+            ?: return "O armazenamento protegido das anotações está indisponível. Não alterei seus dados."
         if (lista.isEmpty()) return "Não há anotações."
         return "Suas últimas anotações: " + lista.takeLast(5).joinToString(". ")
     }
 
-    fun apagarAnotacoes(ctx: Context): String {
-        prefs(ctx).edit().remove(LISTA).apply()
-        return "Apaguei as anotações."
-    }
+    fun apagarAnotacoes(ctx: Context): String =
+        if (JarvisNotesStore.clear(ctx)) {
+            "Apaguei as anotações."
+        } else {
+            "Não consegui confirmar a exclusão completa. Uma cópia antiga pode ter sido preservada por segurança."
+        }
 
     /** Marca um alarme no relógio do aparelho, com a mensagem do lembrete. */
     fun lembrete(ctx: Context, minutos: Int, texto: String): String {
@@ -179,16 +182,4 @@ object Ferramentas {
         "Não encontrei um aplicativo para isso."
     }
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences(ANOTACOES, Context.MODE_PRIVATE)
-
-    private fun lerLista(ctx: Context): List<String> = try {
-        val arr = JSONArray(prefs(ctx).getString(LISTA, "[]") ?: "[]")
-        (0 until arr.length()).map { arr.getString(it) }
-    } catch (e: Exception) {
-        emptyList()
-    }
-
-    private fun salvarLista(ctx: Context, lista: List<String>) {
-        prefs(ctx).edit().putString(LISTA, JSONArray(lista).toString()).apply()
-    }
 }
