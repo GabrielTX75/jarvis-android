@@ -64,8 +64,8 @@ internal object JarvisNotesStore {
             val normalized = JarvisNotesPolicy.normalizeEntries(stored)
             val encoded = encode(normalized)
             if (secureRaw != encoded && !write(secure, normalized)) return null
-            // A cópia antiga não é fonte de leitura após a migração.
-            clearLegacy(context)
+            // Não declarar a migração concluída enquanto a cópia em texto puro existir.
+            if (!clearLegacy(context)) return null
             return normalized
         }
 
@@ -85,7 +85,8 @@ internal object JarvisNotesStore {
         if (!write(secure, normalized)) return null
 
         // Nunca apagar a única cópia antes do commit criptografado.
-        clearLegacy(context)
+        // Se a limpeza falhar, sinalizar indisponibilidade e tentar novamente na próxima leitura.
+        if (!clearLegacy(context)) return null
         return normalized
     }
 
