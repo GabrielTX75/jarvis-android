@@ -107,7 +107,7 @@ Abra a aba Actions do repositório, selecione Build JARVIS EXE e execute Run wor
 O JARVIS não deve invadir terceiros, roubar credenciais, persistir ocultamente, evadir detecção, extrair dados pessoais nem apagar rastros. Ações de risco (pagamento, compra, publicação, exclusão, instalação, privilégios elevados) exigem confirmação explícita. Não contornar autenticação bancária ou controles do Windows.
 
 ## Estado de validação
-O workflow do Windows executa testes unitários, empacota o EXE com PyInstaller e publica o executável na Release `exe-latest` quando o job termina com sucesso. Uma compilação bem-sucedida no CI confirma testes e empacotamento automatizados, mas ainda não substitui o teste manual do executável em um Windows real com microfone, áudio e credenciais configurados.
+O workflow do Windows executa testes unitários e empacota o EXE com PyInstaller em pushes, execuções manuais e pull requests direcionados à branch blueprint. Pull requests recebem apenas permissão de leitura e não publicam releases. A publicação fica em um job separado com permissão `contents:write`, executado somente após testes/build bem-sucedidos: a branch blueprint atualiza `jarvis-exe-branch-latest` e a `main` atualiza `exe-latest`. Uma compilação bem-sucedida no CI confirma testes e empacotamento automatizados, mas ainda não substitui o teste manual do executável em um Windows real com microfone, áudio e credenciais configurados.
 
 
 ## Navegador interno do JARVIS
