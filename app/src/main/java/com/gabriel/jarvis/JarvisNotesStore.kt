@@ -89,16 +89,18 @@ internal object JarvisNotesStore {
         return normalized
     }
 
-    private fun decode(raw: String): List<String>? = try {
-        val array = JSONArray(raw)
-        val entries = ArrayList<String>(array.length())
-        for (index in 0 until array.length()) {
-            val value = array.opt(index) as? String ?: return null
-            entries.add(value)
+    private fun decode(raw: String): List<String>? {
+        return try {
+            val array = JSONArray(raw)
+            val entries = ArrayList<String>(array.length())
+            for (index in 0 until array.length()) {
+                val value = array.opt(index) as? String ?: return null
+                entries.add(value)
+            }
+            JarvisNotesPolicy.normalizeEntries(entries)
+        } catch (_: Exception) {
+            null
         }
-        JarvisNotesPolicy.normalizeEntries(entries)
-    } catch (_: Exception) {
-        null
     }
 
     private fun encode(entries: List<String>): String = JSONArray(entries).toString()
