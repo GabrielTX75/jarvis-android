@@ -143,7 +143,7 @@ assert "function activateNativeMemory()" in APP_JS
 assert "nativeMemoryUnavailable" in APP_JS
 assert "if(hasNativeMemory){if(!activateNativeMemory()){renderMem();return false}}" in APP_JS
 assert "if(hasNativeMemory&&!activateNativeMemory())return null" in APP_JS
-assert "if(hasNativeMemory&&!activateNativeMemory())throw new Error" in APP_JS
+assert 'if(hasNativeMemory){if(!activateNativeMemory())throw new Error("Armazenamento protegido indisponível. Nenhum dado foi substituído.")' in APP_JS
 assert "MEMÓRIA LOCAL INDISPONÍVEL: não use dados antigos em cache" in APP_JS
 assert "Armazenamento protegido indisponível. Dados antigos preservados em modo somente leitura" in APP_JS
 
