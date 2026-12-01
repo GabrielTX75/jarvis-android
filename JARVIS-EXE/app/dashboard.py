@@ -1508,17 +1508,19 @@ class JarvisApp:
         win = tk.Toplevel(self.root)
         win.title("Memória local — JARVIS")
         win.configure(bg=PANEL)
-        win.geometry("640x520")
+        win.geometry("680x600")
         tk.Label(win, text="FATOS SALVOS NESTE COMPUTADOR", bg=PANEL, fg=CYAN,
                  font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=14, pady=12)
         listing = tk.Listbox(win, bg="#041321", fg=TEXT, selectbackground="#075d85",
                              relief="flat", font=("Segoe UI", 10), height=15)
         listing.pack(fill="both", expand=True, padx=14, pady=6)
-        status = tk.Label(win, text="", bg=PANEL, fg=MUTED, wraplength=580, justify="left")
+        status = tk.Label(win, text="", bg=PANEL, fg=MUTED, wraplength=620, justify="left")
         status.pack(anchor="w", padx=14, pady=(0, 6))
         state = {"available": False}
         remove_button = None
         clear_button = None
+        backup_button = None
+        restore_button = None
 
         def refresh():
             listing.delete(0, "end")
@@ -1537,10 +1539,12 @@ class JarvisApp:
                     fg=GREEN
                 )
             button_state = "normal" if state["available"] else "disabled"
-            if remove_button is not None:
-                remove_button.configure(state=button_state)
-            if clear_button is not None:
-                clear_button.configure(state=button_state)
+            for button in (remove_button, clear_button, backup_button):
+                if button is not None:
+                    button.configure(state=button_state)
+            if restore_button is not None:
+                # Recovery remains available when the active memory file is unreadable.
+                restore_button.configure(state="normal")
 
         def remove_selected():
             if not state["available"]:
@@ -1565,14 +1569,110 @@ class JarvisApp:
                     messagebox.showerror("Memória", str(exc), parent=win)
                 refresh()
 
+        def create_memory_backup():
+            if not state["available"]:
+                return
+            destination = filedialog.asksaveasfilename(
+                parent=win,
+                title="Salvar backup criptografado da memória",
+                defaultextension=".jmbak",
+                filetypes=[("Backup criptografado JARVIS", "*.jmbak")],
+                confirmoverwrite=False,
+            )
+            if not destination:
+                return
+            destination_path = Path(destination)
+            overwrite = destination_path.exists()
+            if overwrite and not messagebox.askyesno(
+                "Substituir backup",
+                "Já existe um arquivo nesse destino. Deseja substituí-lo?",
+                parent=win,
+            ):
+                return
+            if not messagebox.askyesno(
+                "Confirmar backup criptografado",
+                "O JARVIS salvará uma cópia criptografada da memória neste caminho:\n\n"
+                + str(destination_path)
+                + "\n\nO arquivo só poderá ser aberto pela mesma conta/perfil do Windows "
+                  "que o criou. Deseja continuar?",
+                parent=win,
+            ):
+                return
+            try:
+                saved = self.memory.create_backup(destination_path, overwrite=overwrite)
+            except Exception as exc:
+                messagebox.showerror("Backup da memória", str(exc), parent=win)
+                return
+            status.configure(
+                text=f"Backup criptografado criado: {saved}. Ele é vinculado à conta atual do Windows.",
+                fg=GREEN,
+            )
+            self.add("MEMÓRIA LOCAL", "Backup criptografado criado. Nenhum fato foi exportado em texto puro.")
+
+        def restore_memory_backup():
+            source = filedialog.askopenfilename(
+                parent=win,
+                title="Selecionar backup criptografado do JARVIS",
+                filetypes=[("Backup criptografado JARVIS", "*.jmbak"), ("Todos os arquivos", "*.*")],
+            )
+            if not source:
+                return
+            if not messagebox.askyesno(
+                "Confirmar restauração da memória",
+                "Restaurar este backup substituirá todos os fatos atuais.\n\n"
+                "Antes da troca, o JARVIS tentará criar uma cópia criptografada do estado atual. "
+                "Se a memória estiver ilegível, ele preservará o arquivo original sob proteção DPAPI. "
+                "Se a preservação ou a validação falhar, a restauração será cancelada e o arquivo "
+                "existente será preservado.\n\n"
+                "O backup só pode ser aberto pela mesma conta/perfil do Windows que o criou.\n\n"
+                "Arquivo selecionado:\n" + source + "\n\nDeseja restaurar?",
+                parent=win,
+            ):
+                return
+            try:
+                rollback = self.memory.restore_backup(source)
+            except Exception as exc:
+                messagebox.showerror("Restauração da memória", str(exc), parent=win)
+                return
+            refresh()
+            if rollback is not None:
+                rollback_kind = (
+                    "cópia protegida do arquivo anterior"
+                    if str(rollback).endswith(".jmor")
+                    else "backup criptografado do estado anterior"
+                )
+                status.configure(
+                    text=f"Memória restaurada. {rollback_kind}: {rollback}",
+                    fg=GREEN,
+                )
+            else:
+                status.configure(text="Memória restaurada. Não havia um arquivo anterior para preservar.", fg=GREEN)
+            self.add("MEMÓRIA LOCAL", "Backup validado e restaurado após confirmação explícita.")
+
         actions = tk.Frame(win, bg=PANEL)
-        actions.pack(fill="x", padx=14, pady=10)
+        actions.pack(fill="x", padx=14, pady=8)
         remove_button = self.button(actions, "APAGAR SELECIONADO", remove_selected, compact=True)
         remove_button.pack(side="left", padx=3)
         clear_button = self.button(actions, "APAGAR TUDO", clear_all, compact=True)
         clear_button.pack(side="left", padx=3)
-        tk.Label(win, text="A memória guarda apenas fatos solicitados explicitamente. O arquivo é criptografado pelo Windows.",
-                 bg=PANEL, fg=MUTED, wraplength=580, justify="left").pack(anchor="w", padx=14, pady=(0, 12))
+
+        backup_actions = tk.Frame(win, bg=PANEL)
+        backup_actions.pack(fill="x", padx=14, pady=(0, 10))
+        backup_button = self.button(
+            backup_actions, "CRIAR BACKUP CRIPTOGRAFADO", create_memory_backup, compact=True
+        )
+        backup_button.pack(side="left", padx=3)
+        restore_button = self.button(
+            backup_actions, "RESTAURAR BACKUP", restore_memory_backup, compact=True
+        )
+        restore_button.pack(side="left", padx=3)
+
+        tk.Label(
+            win,
+            text="A memória guarda fatos solicitados explicitamente. Backups usam DPAPI e só são "
+                 "restauráveis pela mesma conta/perfil do Windows; não servem para migrar para outro PC.",
+            bg=PANEL, fg=MUTED, wraplength=620, justify="left",
+        ).pack(anchor="w", padx=14, pady=(0, 12))
         refresh()
 
     def capture_and_ocr(self):
