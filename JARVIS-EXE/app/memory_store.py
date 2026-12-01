@@ -401,15 +401,29 @@ class LocalMemory:
                 except OSError:
                     pass
 
+    def _is_internal_memory_path(self, candidate):
+        try:
+            candidate_key = os.path.normcase(str(Path(candidate).expanduser().resolve()))
+            protected = (
+                self.path,
+                self.path.with_name(self.path.name + ".lock"),
+                self.path.with_suffix(self.path.suffix + ".tmp"),
+            )
+            return any(
+                candidate_key == os.path.normcase(str(path.resolve()))
+                for path in protected
+            )
+        except (OSError, RuntimeError) as exc:
+            raise MemoryStorageError("O caminho escolhido é inválido.") from exc
+
     def create_backup(self, destination, overwrite=False):
         """Create a DPAPI-encrypted backup for this Windows user."""
         destination = Path(destination).expanduser()
         with self._guarded():
-            try:
-                if os.path.normcase(str(destination.resolve())) == os.path.normcase(str(self.path.resolve())):
-                    raise MemoryStorageError("O backup não pode substituir o arquivo ativo de memória.")
-            except OSError as exc:
-                raise MemoryStorageError("O caminho escolhido para o backup é inválido.") from exc
+            if self._is_internal_memory_path(destination):
+                raise MemoryStorageError(
+                    "O backup não pode substituir o arquivo de memória, a trava ou o arquivo temporário do JARVIS."
+                )
             items = self._load()
             backup = self._backup_bytes(items)
             self._write_backup_file(destination, backup, overwrite=overwrite)
@@ -418,8 +432,8 @@ class LocalMemory:
     def _read_backup_items(self, source):
         source = Path(source).expanduser()
         try:
-            if os.path.normcase(str(source.resolve())) == os.path.normcase(str(self.path.resolve())):
-                raise MemoryStorageError("O arquivo ativo de memória não é um backup restaurável.")
+            if self._is_internal_memory_path(source):
+                raise MemoryStorageError("Arquivos internos da memória não são backups restauráveis.")
             if not source.is_file() or source.stat().st_size > _BACKUP_MAX_BYTES:
                 raise MemoryStorageError("O arquivo selecionado não é um backup válido.")
             raw = source.read_bytes()
@@ -482,7 +496,7 @@ class LocalMemory:
                 if rollback is not None:
                     raise MemoryStorageError(
                         "A restauração não foi concluída. O arquivo atual foi preservado; "
-                        "uma cópia criptografada do estado anterior foi criada."
+                        f"a cópia criptografada do estado anterior está em: {rollback}"
                     ) from exc
                 raise
             return rollback
