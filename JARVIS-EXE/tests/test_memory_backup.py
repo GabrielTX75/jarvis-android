@@ -153,6 +153,26 @@ class LocalMemoryBackupTests(unittest.TestCase):
 
             self.assertEqual(memory_path.read_bytes(), original)
 
+    def test_restore_enforces_item_count_and_character_limits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            memory_path = root / "memory.json"
+            store = make_store(memory_path, max_items=1, max_chars=8)
+            store.remember("seguro")
+            original = memory_path.read_bytes()
+
+            for index, items in enumerate((["um", "dois"], ["nove chars"])):
+                backup_path = root / f"limite-{index}.jmbak"
+                payload = json.dumps(
+                    make_envelope(items),
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+                backup_path.write_bytes(_BACKUP_HEADER + test_protect(payload))
+                with self.assertRaises(MemoryStorageError):
+                    store.restore_backup(backup_path)
+                self.assertEqual(memory_path.read_bytes(), original)
+
     def test_backup_protection_failure_creates_no_partial_backup(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
