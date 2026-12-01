@@ -18,6 +18,7 @@ from pathlib import Path
 
 _FILE_HEADER = b"JARVIS-MEMORY-DPAPI-V1\n"
 _BACKUP_HEADER = b"JARVIS-MEMORY-BACKUP-DPAPI-V1\n"
+_ORIGINAL_HEADER = b"JARVIS-MEMORY-ORIGINAL-DPAPI-V1\n"
 _BACKUP_MAX_BYTES = 1_000_000
 _CREDENTIAL_PATTERN = re.compile(
     r"\b(api[_ -]?key|senha|password|token|secret|chave privada|private key)\b",
@@ -480,23 +481,59 @@ class LocalMemory:
             suffix += 1
         return candidate
 
+    def _preserve_unreadable_file_bytes(self):
+        try:
+            raw = self.path.read_bytes()
+        except OSError as exc:
+            raise MemoryStorageError("Não foi possível preservar o arquivo de memória atual.") from exc
+        if len(raw) > _BACKUP_MAX_BYTES:
+            raise MemoryStorageError("O arquivo atual excede o limite de preservação segura.")
+        try:
+            protected = self._protector(raw)
+        except Exception as exc:
+            raise MemoryStorageError(
+                "Não foi possível proteger o arquivo atual antes da restauração. "
+                "A memória existente foi preservada."
+            ) from exc
+        if not isinstance(protected, (bytes, bytearray)):
+            raise MemoryStorageError("O mecanismo de proteção retornou um formato inválido.")
+        return _ORIGINAL_HEADER + bytes(protected)
+
+    def _next_original_preservation_path(self):
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        base = self.path.with_name(
+            self.path.name + ".pre-restore-original-" + stamp + ".jmor"
+        )
+        candidate = base
+        suffix = 1
+        while candidate.exists():
+            candidate = base.with_name(base.name + f"-{suffix}")
+            suffix += 1
+        return candidate
+
     def restore_backup(self, source):
-        """Restore a backup after preserving the current readable memory state."""
+        """Restore a backup while preserving the previous readable or unreadable file."""
         with self._guarded():
             items = self._read_backup_items(source)
             rollback = None
             if self.path.exists():
-                current_items = self._load()
-                rollback = self._next_rollback_backup_path()
-                rollback_bytes = self._backup_bytes(current_items)
-                self._write_backup_file(rollback, rollback_bytes, overwrite=False)
+                try:
+                    current_items = self._load()
+                except MemoryStorageError:
+                    rollback = self._next_original_preservation_path()
+                    preserved = self._preserve_unreadable_file_bytes()
+                    self._write_backup_file(rollback, preserved, overwrite=False)
+                else:
+                    rollback = self._next_rollback_backup_path()
+                    rollback_bytes = self._backup_bytes(current_items)
+                    self._write_backup_file(rollback, rollback_bytes, overwrite=False)
             try:
                 self._save(items)
             except Exception as exc:
                 if rollback is not None:
                     raise MemoryStorageError(
                         "A restauração não foi concluída. O arquivo atual foi preservado; "
-                        f"a cópia criptografada do estado anterior está em: {rollback}"
+                        f"a cópia protegida do estado anterior está em: {rollback}"
                     ) from exc
                 raise
             return rollback
