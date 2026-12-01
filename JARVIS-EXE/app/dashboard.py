@@ -1539,9 +1539,12 @@ class JarvisApp:
                     fg=GREEN
                 )
             button_state = "normal" if state["available"] else "disabled"
-            for button in (remove_button, clear_button, backup_button, restore_button):
+            for button in (remove_button, clear_button, backup_button):
                 if button is not None:
                     button.configure(state=button_state)
+            if restore_button is not None:
+                # Recovery remains available when the active memory file is unreadable.
+                restore_button.configure(state="normal")
 
         def remove_selected():
             if not state["available"]:
@@ -1607,8 +1610,6 @@ class JarvisApp:
             self.add("MEMÓRIA LOCAL", "Backup criptografado criado. Nenhum fato foi exportado em texto puro.")
 
         def restore_memory_backup():
-            if not state["available"]:
-                return
             source = filedialog.askopenfilename(
                 parent=win,
                 title="Selecionar backup criptografado do JARVIS",
@@ -1620,8 +1621,9 @@ class JarvisApp:
                 "Confirmar restauração da memória",
                 "Restaurar este backup substituirá todos os fatos atuais.\n\n"
                 "Antes da troca, o JARVIS tentará criar uma cópia criptografada do estado atual. "
-                "Se essa cópia ou a validação falhar, a restauração será cancelada e a memória "
-                "existente será preservada.\n\n"
+                "Se a memória estiver ilegível, ele preservará o arquivo original sob proteção DPAPI. "
+                "Se a preservação ou a validação falhar, a restauração será cancelada e o arquivo "
+                "existente será preservado.\n\n"
                 "O backup só pode ser aberto pela mesma conta/perfil do Windows que o criou.\n\n"
                 "Arquivo selecionado:\n" + source + "\n\nDeseja restaurar?",
                 parent=win,
@@ -1634,8 +1636,13 @@ class JarvisApp:
                 return
             refresh()
             if rollback is not None:
+                rollback_kind = (
+                    "cópia protegida do arquivo anterior"
+                    if str(rollback).endswith(".jmor")
+                    else "backup criptografado do estado anterior"
+                )
                 status.configure(
-                    text=f"Memória restaurada. Cópia criptografada do estado anterior: {rollback}",
+                    text=f"Memória restaurada. {rollback_kind}: {rollback}",
                     fg=GREEN,
                 )
             else:
