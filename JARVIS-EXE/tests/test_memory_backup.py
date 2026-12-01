@@ -91,6 +91,10 @@ class LocalMemoryBackupTests(unittest.TestCase):
             with self.assertRaises(MemoryStorageError):
                 store.create_backup(memory_path, overwrite=True)
             with self.assertRaises(MemoryStorageError):
+                store.create_backup(memory_path.with_name(memory_path.name + ".lock"), overwrite=True)
+            with self.assertRaises(MemoryStorageError):
+                store.create_backup(memory_path.with_suffix(memory_path.suffix + ".tmp"), overwrite=True)
+            with self.assertRaises(MemoryStorageError):
                 store.restore_backup(memory_path)
             self.assertEqual(memory_path.read_bytes(), original)
 
@@ -221,13 +225,14 @@ class LocalMemoryBackupTests(unittest.TestCase):
             target.remember("estado atual")
             original = target_path.read_bytes()
 
-            with self.assertRaises(MemoryStorageError):
+            with self.assertRaises(MemoryStorageError) as caught:
                 target.restore_backup(backup_path)
 
             self.assertEqual(target_path.read_bytes(), original)
             rollback_files = list(root.glob("target.json.pre-restore-*.jmbak"))
             self.assertEqual(len(rollback_files), 1)
             self.assertTrue(rollback_files[0].read_bytes().startswith(_BACKUP_HEADER))
+            self.assertIn(str(rollback_files[0]), str(caught.exception))
 
     def test_default_dpapi_backup_round_trip(self):
         if os.name != "nt":
