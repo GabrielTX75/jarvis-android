@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import sys
@@ -11,14 +12,14 @@ from memory_store import LocalMemory, MemoryStorageError, _BACKUP_HEADER, _FILE_
 
 
 def test_protect(value):
-    return b"TEST-ENCRYPTED:" + value[::-1]
+    return b"TEST-ENCRYPTED:" + base64.b64encode(value)
 
 
 def test_unprotect(value):
     prefix = b"TEST-ENCRYPTED:"
     if not value.startswith(prefix):
         raise ValueError("invalid test ciphertext")
-    return value[len(prefix):][::-1]
+    return base64.b64decode(value[len(prefix):], validate=True)
 
 
 def make_store(path, **kwargs):
