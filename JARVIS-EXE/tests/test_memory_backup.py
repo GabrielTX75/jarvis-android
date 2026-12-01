@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-from memory_store import LocalMemory, MemoryStorageError, _BACKUP_HEADER
+from memory_store import LocalMemory, MemoryStorageError, _BACKUP_HEADER, _ORIGINAL_HEADER
 
 
 def test_protect(value):
@@ -113,6 +113,58 @@ class LocalMemoryBackupTests(unittest.TestCase):
 
             self.assertEqual(memory_path.read_bytes(), original)
             self.assertEqual(list(root.glob("memory.json.pre-restore-*.jmbak")), [])
+
+    def test_restore_recovers_when_active_memory_is_corrupt_and_preserves_original(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = make_store(root / "source.json")
+            source.remember("fato recuperado")
+            backup_path = root / "source.jmbak"
+            source.create_backup(backup_path)
+
+            memory_path = root / "memory.json"
+            original = b"{broken legacy memory"
+            memory_path.write_bytes(original)
+            target = make_store(memory_path)
+
+            preserved = target.restore_backup(backup_path)
+
+            self.assertEqual(target.list(), ["fato recuperado"])
+            self.assertIsNotNone(preserved)
+            self.assertTrue(str(preserved).endswith(".jmor"))
+            raw_preserved = preserved.read_bytes()
+            self.assertTrue(raw_preserved.startswith(_ORIGINAL_HEADER))
+            self.assertNotIn(original, raw_preserved)
+            self.assertEqual(
+                test_unprotect(raw_preserved[len(_ORIGINAL_HEADER):]),
+                original,
+            )
+
+    def test_restore_aborts_if_unreadable_memory_cannot_be_preserved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = make_store(root / "source.json")
+            source.remember("fato recuperado")
+            backup_path = root / "source.jmbak"
+            source.create_backup(backup_path)
+
+            memory_path = root / "memory.json"
+            original = b"{broken legacy memory"
+            memory_path.write_bytes(original)
+
+            def fail_protection(_value):
+                raise RuntimeError("protection unavailable")
+
+            target = LocalMemory(
+                memory_path,
+                protector=fail_protection,
+                unprotector=test_unprotect,
+            )
+            with self.assertRaises(MemoryStorageError):
+                target.restore_backup(backup_path)
+
+            self.assertEqual(memory_path.read_bytes(), original)
+            self.assertEqual(list(root.glob("memory.json.pre-restore-original-*.jmor")), [])
 
     def test_backup_created_by_another_protection_context_fails_closed(self):
         with tempfile.TemporaryDirectory() as folder:
