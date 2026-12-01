@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-from memory_store import LocalMemory, MemoryStorageError, _BACKUP_HEADER, _ORIGINAL_HEADER
+from memory_store import LocalMemory, MemoryStorageError, _BACKUP_HEADER, _FILE_HEADER, _ORIGINAL_HEADER
 
 
 def test_protect(value):
@@ -135,6 +135,32 @@ class LocalMemoryBackupTests(unittest.TestCase):
             raw_preserved = preserved.read_bytes()
             self.assertTrue(raw_preserved.startswith(_ORIGINAL_HEADER))
             self.assertNotIn(original, raw_preserved)
+            self.assertEqual(
+                test_unprotect(raw_preserved[len(_ORIGINAL_HEADER):]),
+                original,
+            )
+
+    def test_restore_preserves_legacy_sensitive_content_without_plaintext_copy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = make_store(root / "source.json")
+            source.remember("fato recuperado")
+            backup_path = root / "source.jmbak"
+            source.create_backup(backup_path)
+
+            memory_path = root / "memory.json"
+            legacy_payload = json.dumps(["token legado"]).encode("utf-8")
+            original = _FILE_HEADER + test_protect(legacy_payload)
+            memory_path.write_bytes(original)
+            target = make_store(memory_path)
+
+            preserved = target.restore_backup(backup_path)
+
+            self.assertEqual(target.list(), ["fato recuperado"])
+            self.assertTrue(str(preserved).endswith(".jmor"))
+            raw_preserved = preserved.read_bytes()
+            self.assertTrue(raw_preserved.startswith(_ORIGINAL_HEADER))
+            self.assertNotIn(b"token legado", raw_preserved)
             self.assertEqual(
                 test_unprotect(raw_preserved[len(_ORIGINAL_HEADER):]),
                 original,
