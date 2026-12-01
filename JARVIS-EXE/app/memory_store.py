@@ -7,13 +7,22 @@ import ctypes
 import errno
 import json
 import os
+import re
+import tempfile
 import threading
 import time
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 
 _FILE_HEADER = b"JARVIS-MEMORY-DPAPI-V1\n"
+_BACKUP_HEADER = b"JARVIS-MEMORY-BACKUP-DPAPI-V1\n"
+_BACKUP_MAX_BYTES = 1_000_000
+_CREDENTIAL_PATTERN = re.compile(
+    r"\b(api[_ -]?key|senha|password|token|secret|chave privada|private key)\b",
+    re.IGNORECASE,
+)
 _UI_FORBIDDEN = 0x1
 _LOCK_TIMEOUT_SECONDS = 30.0
 _LOCK_POLL_SECONDS = 0.05
@@ -270,8 +279,7 @@ class LocalMemory:
                 raise ValueError("Informe algo para lembrar.")
             if len(value) > self.max_chars:
                 raise ValueError(f"A memória aceita até {self.max_chars} caracteres por item.")
-            import re
-            if re.search(r"(?i)\b(api[_ -]?key|senha|password|token|secret|chave privada|private key)\b", value):
+            if _CREDENTIAL_PATTERN.search(value):
                 raise ValueError("Não salve senhas, tokens ou chaves de API na memória do JARVIS.")
             items = self._load()
             if value.casefold() not in {item.casefold() for item in items}:
@@ -316,6 +324,168 @@ class LocalMemory:
             except OSError:
                 pass
             raise MemoryStorageError("Não foi possível salvar a memória criptografada.") from exc
+
+
+    def _validate_backup_items(self, items):
+        if not isinstance(items, list) or len(items) > self.max_items:
+            raise MemoryStorageError("O backup contém uma quantidade inválida de fatos.")
+        for item in items:
+            if not isinstance(item, str) or not item.strip() or len(item) > self.max_chars:
+                raise MemoryStorageError("O backup contém um fato inválido ou acima do limite permitido.")
+            if _CREDENTIAL_PATTERN.search(item):
+                raise MemoryStorageError("O backup contém conteúdo semelhante a uma credencial; ele não foi restaurado.")
+
+    def _backup_bytes(self, items):
+        self._validate_backup_items(items)
+        envelope = {
+            "format": "jarvis-memory-backup",
+            "version": 1,
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "items": items,
+        }
+        payload = json.dumps(envelope, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        try:
+            protected = self._protector(payload)
+        except Exception as exc:
+            raise MemoryStorageError(
+                "Não foi possível criptografar o backup. Nenhum dado foi exportado em texto puro."
+            ) from exc
+        if not isinstance(protected, (bytes, bytearray)):
+            raise MemoryStorageError("O mecanismo de proteção retornou um formato inválido.")
+        result = _BACKUP_HEADER + bytes(protected)
+        if len(result) > _BACKUP_MAX_BYTES:
+            raise MemoryStorageError("O backup excede o tamanho máximo permitido.")
+        return result
+
+    def _write_backup_file(self, destination, content, overwrite=False):
+        temporary = None
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if destination.exists() and destination.is_dir():
+                raise MemoryStorageError("O destino escolhido é uma pasta, não um arquivo.")
+            if destination.exists() and not overwrite:
+                raise MemoryStorageError(
+                    "Já existe um arquivo nesse destino. Escolha outro nome ou confirme a substituição."
+                )
+            descriptor, temporary_name = tempfile.mkstemp(
+                prefix="." + destination.name + ".",
+                suffix=".tmp",
+                dir=str(destination.parent),
+            )
+            temporary = Path(temporary_name)
+            with os.fdopen(descriptor, "wb") as stream:
+                stream.write(content)
+                stream.flush()
+                os.fsync(stream.fileno())
+            if overwrite:
+                os.replace(temporary, destination)
+            elif os.name == "nt":
+                # Windows rename fails if the destination appeared after the pre-check.
+                os.rename(temporary, destination)
+            else:
+                # A hard link publishes the completed file without replacing an existing one.
+                os.link(temporary, destination)
+                temporary.unlink()
+        except MemoryStorageError:
+            raise
+        except FileExistsError as exc:
+            raise MemoryStorageError(
+                "Já existe um arquivo nesse destino. Nenhum backup foi substituído."
+            ) from exc
+        except OSError as exc:
+            raise MemoryStorageError("Não foi possível gravar o backup criptografado.") from exc
+        finally:
+            if temporary is not None:
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+    def create_backup(self, destination, overwrite=False):
+        """Create a DPAPI-encrypted backup for this Windows user."""
+        destination = Path(destination).expanduser()
+        with self._guarded():
+            try:
+                if os.path.normcase(str(destination.resolve())) == os.path.normcase(str(self.path.resolve())):
+                    raise MemoryStorageError("O backup não pode substituir o arquivo ativo de memória.")
+            except OSError as exc:
+                raise MemoryStorageError("O caminho escolhido para o backup é inválido.") from exc
+            items = self._load()
+            backup = self._backup_bytes(items)
+            self._write_backup_file(destination, backup, overwrite=overwrite)
+            return destination
+
+    def _read_backup_items(self, source):
+        source = Path(source).expanduser()
+        try:
+            if os.path.normcase(str(source.resolve())) == os.path.normcase(str(self.path.resolve())):
+                raise MemoryStorageError("O arquivo ativo de memória não é um backup restaurável.")
+            if not source.is_file() or source.stat().st_size > _BACKUP_MAX_BYTES:
+                raise MemoryStorageError("O arquivo selecionado não é um backup válido.")
+            raw = source.read_bytes()
+        except MemoryStorageError:
+            raise
+        except OSError as exc:
+            raise MemoryStorageError("Não foi possível ler o arquivo de backup.") from exc
+
+        if len(raw) > _BACKUP_MAX_BYTES or not raw.startswith(_BACKUP_HEADER):
+            raise MemoryStorageError("O arquivo selecionado não é um backup JARVIS reconhecido.")
+        try:
+            payload = self._unprotector(raw[len(_BACKUP_HEADER):])
+            envelope = json.loads(payload.decode("utf-8"))
+        except Exception as exc:
+            raise MemoryStorageError(
+                "O backup está corrompido ou foi criado por outra conta do Windows. "
+                "Nenhuma memória foi alterada."
+            ) from exc
+
+        if not isinstance(envelope, dict) or set(envelope) != {
+            "format", "version", "created_at", "items"
+        }:
+            raise MemoryStorageError("A estrutura do backup é inválida. Nenhuma memória foi alterada.")
+        if envelope.get("format") != "jarvis-memory-backup" or type(envelope.get("version")) is not int or envelope["version"] != 1:
+            raise MemoryStorageError("A versão do backup não é compatível com este JARVIS.")
+        created_at = envelope.get("created_at")
+        try:
+            timestamp = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+            if timestamp.tzinfo is None:
+                raise ValueError("timestamp sem fuso")
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise MemoryStorageError("A data do backup é inválida.") from exc
+        items = envelope.get("items")
+        self._validate_backup_items(items)
+        return items
+
+    def _next_rollback_backup_path(self):
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        base = self.path.with_name(self.path.name + ".pre-restore-" + stamp + ".jmbak")
+        candidate = base
+        suffix = 1
+        while candidate.exists():
+            candidate = base.with_name(base.name + f"-{suffix}")
+            suffix += 1
+        return candidate
+
+    def restore_backup(self, source):
+        """Restore a backup after preserving the current readable memory state."""
+        with self._guarded():
+            items = self._read_backup_items(source)
+            rollback = None
+            if self.path.exists():
+                current_items = self._load()
+                rollback = self._next_rollback_backup_path()
+                rollback_bytes = self._backup_bytes(current_items)
+                self._write_backup_file(rollback, rollback_bytes, overwrite=False)
+            try:
+                self._save(items)
+            except Exception as exc:
+                if rollback is not None:
+                    raise MemoryStorageError(
+                        "A restauração não foi concluída. O arquivo atual foi preservado; "
+                        "uma cópia criptografada do estado anterior foi criada."
+                    ) from exc
+                raise
+            return rollback
 
     def prompt_context(self, limit=20):
         items = self.list()[-limit:]
