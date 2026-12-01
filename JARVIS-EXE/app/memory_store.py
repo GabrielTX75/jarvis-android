@@ -481,7 +481,7 @@ class LocalMemory:
             suffix += 1
         return candidate
 
-    def _preserve_unreadable_file_bytes(self):
+    def _preserve_original_file_bytes(self):
         try:
             raw = self.path.read_bytes()
         except OSError as exc:
@@ -521,12 +521,19 @@ class LocalMemory:
                     current_items = self._load()
                 except MemoryStorageError:
                     rollback = self._next_original_preservation_path()
-                    preserved = self._preserve_unreadable_file_bytes()
+                    preserved = self._preserve_original_file_bytes()
                     self._write_backup_file(rollback, preserved, overwrite=False)
                 else:
-                    rollback = self._next_rollback_backup_path()
-                    rollback_bytes = self._backup_bytes(current_items)
-                    self._write_backup_file(rollback, rollback_bytes, overwrite=False)
+                    try:
+                        rollback_bytes = self._backup_bytes(current_items)
+                    except MemoryStorageError:
+                        # Preserve legacy/corrupt content without exporting its facts.
+                        rollback = self._next_original_preservation_path()
+                        preserved = self._preserve_original_file_bytes()
+                        self._write_backup_file(rollback, preserved, overwrite=False)
+                    else:
+                        rollback = self._next_rollback_backup_path()
+                        self._write_backup_file(rollback, rollback_bytes, overwrite=False)
             try:
                 self._save(items)
             except Exception as exc:
