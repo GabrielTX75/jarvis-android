@@ -129,12 +129,9 @@ internal object JarvisMemoryStore {
                 false
             }
             if (!saved) return normalized
-            try {
-                context.getSharedPreferences(LEGACY_PREFERENCES, Context.MODE_PRIVATE)
-                    .edit().remove(FACTS_KEY).commit()
-            } catch (_: Exception) {
-                // A cópia criptografada já está validada; a antiga fica preservada se a limpeza falhar.
-            }
+            // Só considerar a migração concluída quando a cópia em texto puro
+            // tiver sido removida. Se falhar, a próxima leitura tentará novamente.
+            if (!clearLegacy(context)) return null
             return normalized
         }
 
@@ -143,12 +140,15 @@ internal object JarvisMemoryStore {
         val legacyEntries = decode(legacyRaw) ?: return null
         val normalized = MemoryFactsPolicy.normalizeEntries(legacyEntries)
         val saved = try { secure.edit().putString(FACTS_KEY, encode(normalized)).commit() } catch (_: Exception) { false }
-        if (saved) {
-            try { legacy.edit().remove(FACTS_KEY).commit() } catch (_: Exception) {
-                // Não apagar a cópia antiga quando a limpeza falhar.
-            }
-        }
+        if (saved && !clearLegacy(context)) return null
         return normalized
+    }
+
+    private fun clearLegacy(context: Context): Boolean = try {
+        context.getSharedPreferences(LEGACY_PREFERENCES, Context.MODE_PRIVATE)
+            .edit().remove(FACTS_KEY).commit()
+    } catch (_: Exception) {
+        false
     }
 
     private fun decode(raw: String): List<MemoryFactEntry>? {
