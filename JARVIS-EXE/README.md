@@ -153,7 +153,8 @@ O painel **Controle avançado do Windows** está disponível em Controle do comp
 - Abrir um executável .exe escolhido pelo usuário, sem usar shell.
 - Abrir arquivos e pastas escolhidos pelo usuário; copiar ou mover um arquivo para uma pasta selecionada, sempre com confirmação.
 - Abrir Configurações do Windows e Gerenciador de Tarefas.
-- Consultar processos em execução e solicitar o encerramento normal de um processo selecionado. Processos críticos e o próprio JARVIS são protegidos; não há encerramento forçado automático.
+- Consultar processos em execução e solicitar o encerramento de um processo selecionado. No Windows, essa operação pode encerrar o aplicativo imediatamente e causar perda de dados não salvos. Processos críticos e o próprio JARVIS são protegidos; não há uma segunda tentativa automática após timeout.
+- A seleção de processo fica vinculada ao PID, nome e horário de criação. O JARVIS valida essa identidade antes da confirmação e novamente imediatamente antes de solicitar o encerramento; se o PID tiver sido reutilizado ou o processo tiver mudado, a ação é cancelada. Isso reduz o risco de atingir outro processo, mas não elimina a pequena janela de corrida entre a verificação e a chamada ao Windows nem substitui as proteções e permissões do sistema.
 - Controlar mouse e teclado na sessão visível: clique em coordenadas da tela, digitação na janela em foco e atalhos de uma lista permitida. O PyAutoGUI mantém o failsafe ativo; mover o mouse para o canto superior esquerdo interrompe suas ações.
 - Instalar um pacote PyPI por nome validado em um `.venv` local à pasta de projeto escolhida. No EXE empacotado, exige Python 3 externo (`py` ou `python`); não altera o ambiente interno do JARVIS. O comando não usa shell e a instalação exige confirmação, pois pacotes de terceiros podem executar código.
 - Solicitar instalação de aplicativo por ID exato do WinGet. O instalador pode solicitar permissões próprias do Windows.

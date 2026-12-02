@@ -17,6 +17,12 @@ from python_environment import (
     validate_package_name,
     validate_project_venv,
 )
+from process_guard import (
+    ProcessIdentityError,
+    get_verified_process,
+    identity_from_process,
+    terminate_process_safely,
+)
 
 try:
     import pyautogui
@@ -54,6 +60,7 @@ class DesktopControlWindow:
     def __init__(self, parent, authorize, on_log):
         self.authorize = authorize
         self.on_log = on_log
+        self.process_identities = []
         self.window = tk.Toplevel(parent)
         self.window.title("JARVIS — Controle do Windows")
         self.window.geometry("720x760")
@@ -397,13 +404,18 @@ class DesktopControlWindow:
 
     def refresh_processes(self):
         self.processes.delete(0, "end")
+        self.process_identities = []
         if psutil is None:
             self.processes.insert("end", "psutil não instalado")
             return
-        for proc in psutil.process_iter(["pid", "name"]):
+        for proc in psutil.process_iter(["pid", "name", "create_time"]):
             try:
-                self.processes.insert("end", f"{proc.info['pid']}  {proc.info['name'] or 'processo'}")
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                identity = identity_from_process(proc)
+                self.process_identities.append(identity)
+                self.processes.insert(
+                    "end", f"{identity.pid}  {identity.name or 'processo'}"
+                )
+            except (psutil.NoSuchProcess, psutil.AccessDenied, ProcessIdentityError):
                 continue
 
     def terminate_process(self):
@@ -416,27 +428,49 @@ class DesktopControlWindow:
         if not selected:
             messagebox.showinfo("Processos", "Selecione um processo.", parent=self.window)
             return
-        line = self.processes.get(selected[0])
-        match = re.match(r"^\s*(\d+)\s+(.+)$", line)
-        if not match:
+        index = selected[0]
+        if index >= len(self.process_identities):
+            messagebox.showwarning(
+                "Lista desatualizada",
+                "Atualize a lista antes de tentar encerrar um processo.",
+                parent=self.window,
+            )
+            self.refresh_processes()
             return
-        pid, name = int(match.group(1)), match.group(2)
-        if name.lower() in _BLOCKED_PROCESSES or pid == os.getpid():
-            messagebox.showwarning("Processo protegido", "O JARVIS não encerra esse processo.", parent=self.window)
+
+        identity = self.process_identities[index]
+        try:
+            get_verified_process(
+                psutil.Process, identity, os.getpid(), _BLOCKED_PROCESSES
+            )
+        except ProcessIdentityError as exc:
+            messagebox.showwarning("Ação cancelada", str(exc), parent=self.window)
+            self.refresh_processes()
             return
+
         if not self._confirm(
             "Encerrar processo",
-            f"Solicitar encerramento do processo?\n{ name } (PID {pid})\n"
-            "Isso pode fazer você perder alterações não salvas no aplicativo."
+            f"Solicitar encerramento de {identity.name} (PID {identity.pid})?\n"
+            "O JARVIS vai conferir novamente a identidade antes da ação. "
+            "Isso pode fazer você perder alterações não salvas."
         ):
             return
         try:
-            process = psutil.Process(pid)
-            process.terminate()
-            process.wait(timeout=5)
-            self.on_log(f"Processo encerrado: {name} (PID {pid}).")
+            terminate_process_safely(
+                psutil.Process, identity, os.getpid(), _BLOCKED_PROCESSES, timeout=5
+            )
+            self.on_log(
+                f"Processo encerrado: {identity.name} (PID {identity.pid})."
+            )
+            self.refresh_processes()
+        except ProcessIdentityError as exc:
+            messagebox.showwarning("Ação cancelada", str(exc), parent=self.window)
             self.refresh_processes()
         except psutil.TimeoutExpired:
-            messagebox.showwarning("Processo", "O processo não encerrou no tempo esperado. Nenhum encerramento forçado foi tentado.", parent=self.window)
+            messagebox.showwarning(
+                "Processo",
+                "O processo não encerrou no tempo esperado. Nenhum encerramento forçado foi tentado.",
+                parent=self.window,
+            )
         except (psutil.NoSuchProcess, psutil.AccessDenied) as exc:
             messagebox.showerror("Processo", str(exc), parent=self.window)
