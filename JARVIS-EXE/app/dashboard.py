@@ -36,6 +36,7 @@ from money_lab import MoneyLab
 from security_lab import SecurityLab
 from internal_browser import InternalBrowser
 from desktop_control import DesktopControlWindow
+from desktop_dock import DesktopDock
 
 try:
     from winotify import Notification, audio
@@ -114,6 +115,7 @@ class JarvisApp:
         self.command_router.register("vscode", self.try_vscode_command, priority=5)
         self.command_router.register("project_tasks", self.try_project_task_command, priority=6)
         self.command_router.register("reminders", self.try_reminder_command, priority=10)
+        self.command_router.register("productivity", self.try_productivity_command, priority=8)
         self.command_router.register("browser", self.try_browser_command, priority=20)
         self.modules = ModuleRegistry()
         self.modules.register(ModuleStatus("ai", "IA conversacional", ("chat",), True, "Usa o provedor configurado"))
@@ -143,6 +145,7 @@ class JarvisApp:
         self.connection = tk.StringVar(value="IA NÃO CONFIGURADA")
         self.location = tk.StringVar(value="Localização: não configurada")
         self._build()
+        self.desktop_dock = DesktopDock(self, APP_DIR / "daily_briefing_state.json")
         self.ai_state.set("IA: configurada" if (keyring.get_password("JARVIS", "groq_key") or keyring.get_password("JARVIS", "api_key") or keyring.get_password("JARVIS", "gemini_key")) else "IA: não configurada")
         self.location.set("Localização: " + (self.config.get("location_label") or "não configurada"))
         self._tick()
@@ -260,12 +263,13 @@ class JarvisApp:
         center_col.grid_rowconfigure(1, weight=3)
         center_col.grid_columnconfigure(0, weight=1)
 
-        hero = tk.Frame(center_col, bg="#041321", highlightthickness=1,
+        hero = tk.Frame(center_col, bg="#02091e", height=300, highlightthickness=1,
                         highlightbackground="#16749a")
         hero.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
+        hero.grid_propagate(False)
         hero.grid_columnconfigure(0, weight=1)
         hero.grid_rowconfigure(0, weight=1)
-        self.hero = tk.Canvas(hero, bg="#041321", highlightthickness=0)
+        self.hero = tk.Canvas(hero, bg="#02091e", highlightthickness=0, height=300)
         self.hero.grid(row=0, column=0, sticky="nsew")
         self.hero.bind("<Configure>", lambda _e: self.draw_core())
         self.hero.bind("<Button-1>", lambda _e: self.focus_chat())
@@ -369,43 +373,78 @@ class JarvisApp:
         style.map("Jarvis.TButton", background=[("active", "#14506d")])
 
     def draw_core(self):
+        """Render a rotating blue particle hologram inspired by the JARVIS reference."""
         if not hasattr(self, "hero"):
             return
+        import math
+
         c = self.hero
         c.delete("all")
         w = max(c.winfo_width(), 500)
-        h = max(c.winfo_height(), 260)
-        cx, cy = w * .50, h * .49
-        # Subtle grid and HUD rings
-        for x in range(0, w, 34):
-            c.create_line(x, 0, x, h, fill="#08243a")
-        for y in range(0, h, 28):
-            c.create_line(0, y, w, y, fill="#08243a")
-        for r in [55, 78, 104, 132]:
-            c.create_oval(cx-r, cy-r, cx+r, cy+r, outline="#0b5070", width=1)
-        c.create_oval(cx-42, cy-42, cx+42, cy+42, outline=CYAN, width=2)
-        c.create_oval(cx-32, cy-32, cx+32, cy+32, outline=BLUE, width=2)
-        c.create_oval(cx-20, cy-20, cx+20, cy+20, fill="#0a4564", outline=CYAN, width=2)
-        c.create_text(cx, cy, text="J", fill="#d9fbff", font=("Segoe UI", 30, "bold"))
-        c.create_text(26, 24, anchor="nw", text="JARVIS CORE • HOLOGRAPHIC COMMAND",
-                      fill=CYAN, font=("Segoe UI", 9, "bold"))
-        c.create_text(26, 52, anchor="nw", text="“Como posso ajudar hoje?”",
-                      fill=TEXT, font=("Segoe UI", 17, "bold"))
-        c.create_text(26, 82, anchor="nw", text="IA • PROJETOS • SEGURANÇA • CONTROLE",
-                      fill=MUTED, font=("Segoe UI", 8, "bold"))
-        c.create_text(w-22, 24, anchor="ne", text=self.status.get(),
-                      fill=GREEN, font=("Segoe UI", 9, "bold"))
-        c.create_text(w-22, h-20, anchor="se",
-                      text="Núcleo visual • sem projeção holográfica física",
-                      fill=MUTED, font=("Segoe UI", 7))
-        self.hero_phase = (self.hero_phase + 1) % 100
-        # Orbit markers
-        import math
-        for j in range(5):
-            a = self.hero_phase * .035 + j * (math.tau / 5)
-            px, py = cx + math.cos(a) * 118, cy + math.sin(a) * 118
-            c.create_oval(px-3, py-3, px+3, py+3, fill=CYAN, outline="")
-        self.root.after(80, self.draw_core)
+        h = max(c.winfo_height(), 280)
+        cx, cy = w * 0.5, h * 0.52
+        radius = min(h * 0.37, w * 0.22, 126)
+        phase = self.hero_phase * 0.018
+
+        # Dark navy HUD with a restrained technical grid.
+        for x in range(0, w, 38):
+            c.create_line(x, 0, x, h, fill="#07172d")
+        for y in range(0, h, 32):
+            c.create_line(0, y, w, y, fill="#07172d")
+
+        # Holographic guide rings and flattened orbital plane.
+        for factor, color in ((1.42, "#0a3158"), (1.23, "#0b4778"), (1.08, "#103c70")):
+            r = radius * factor
+            c.create_oval(cx-r, cy-r, cx+r, cy+r, outline=color, width=1)
+        c.create_oval(cx-radius*1.5, cy-radius*.38,
+                      cx+radius*1.5, cy+radius*.38, outline="#0b4778", width=1)
+
+        # Fibonacci-distributed particles projected onto a rotating sphere.
+        points = []
+        count = 112
+        golden = math.pi * (3.0 - math.sqrt(5.0))
+        tilt = 0.28
+        for i in range(count):
+            y = 1 - (i / float(count - 1)) * 2
+            ring = math.sqrt(max(0.0, 1 - y*y))
+            angle = golden * i + phase
+            x, z = math.cos(angle) * ring, math.sin(angle) * ring
+            depth = z * math.cos(tilt) - y * math.sin(tilt)
+            vertical = z * math.sin(tilt) + y * math.cos(tilt)
+            points.append((cx + x*radius, cy + vertical*radius, depth, i))
+
+        # Connect nearby points to create the luminous particle network.
+        for i, (x1, y1, d1, _) in enumerate(points):
+            for x2, y2, d2, _ in points[i+1:]:
+                if math.hypot(x2-x1, y2-y1) < radius*.38 and d1+d2 > -.4:
+                    color = "#12528b" if d1+d2 < .55 else "#1685d8"
+                    c.create_line(x1, y1, x2, y2, fill=color, width=1)
+
+        for px, py, depth, index in points:
+            color = "#15508a" if depth < -.35 else ("#1688e8" if depth < .35 else "#43d9ff")
+            size = 1.2 if depth < -.35 else (1.7 if depth < .35 else 2.2)
+            if (index + self.hero_phase) % 9 == 0:
+                size += .6
+            c.create_oval(px-size, py-size, px+size, py+size, fill=color, outline="")
+
+        # Three orbiting light points.
+        for orbit in range(3):
+            angle = phase * (1 + orbit*.18) + orbit * (math.tau/3)
+            ox = cx + math.cos(angle) * radius * 1.34
+            oy = cy + math.sin(angle) * radius * .42
+            c.create_oval(ox-3, oy-3, ox+3, oy+3, fill="#66eaff", outline="")
+
+        c.create_text(cx, 24, text="J.A.R.V.I.S",
+                      fill="#f1f8ff", font=("Segoe UI", 24, "bold"))
+        state = str(self.status.get()).upper()
+        state_color = GREEN if ("PRONTO" in state or "ONLINE" in state) else CYAN
+        c.create_text(cx, h-17, text=state, fill=state_color,
+                      font=("Segoe UI", 8, "bold"))
+        c.create_text(w-18, 22, anchor="ne", text="HOLOGRAPHIC CORE",
+                      fill="#3986b4", font=("Segoe UI", 7, "bold"))
+
+        self.hero_phase = (self.hero_phase + 1) % 10000
+        self.root.after(90, self.draw_core)
 
     def _tick(self):
         now = time.localtime()
@@ -512,6 +551,10 @@ class JarvisApp:
         if not prompt or self.busy:
             return
         self.entry.delete(0, "end")
+        try:
+            self.desktop_dock.on_first_user_call()
+        except Exception as exc:
+            self.add("BRIEFING DIÁRIO", "Não foi possível abrir o briefing: " + str(exc), True)
         self.add("VOCÊ", prompt)
         if self._handle_pending_voice_confirmation(prompt):
             return
@@ -1697,9 +1740,53 @@ class JarvisApp:
         except Exception as exc:
             messagebox.showerror("Visão / OCR", str(exc))
 
+    def try_productivity_command(self, prompt):
+        """Route explicit spoken/typed requests to the local productivity hub."""
+        match = re.match(
+            r"^(?:jarvis[, ]*)?(?:abra|abrir|abre|mostre|mostrar)\s+(?:a\s+|o\s+)?"
+            r"(central de produtividade|ferramentas|notas|tarefas|calculadora|foco|temporizador|copiados)$",
+            prompt.strip(), re.I
+        )
+        if not match:
+            return False
+        target = match.group(1).lower()
+        hub = self.open_productivity_hub()
+        tabs = {
+            "central de produtividade": "Notas", "ferramentas": "Notas",
+            "notas": "Notas", "tarefas": "Tarefas", "calculadora": "Calculadora",
+            "foco": "Foco", "temporizador": "Foco", "copiados": "Copiados"
+        }
+        if hub is not None:
+            hub.select_tab(tabs[target])
+            self.add("JARVIS", "Abrindo " + tabs[target].lower() + " na Central de Produtividade.")
+        return True
+
+    def open_productivity_hub(self):
+        """Open the local productivity tools without requiring an API key."""
+        try:
+            from desktop_productivity import ProductivityHub
+            current = getattr(self, "productivity_hub", None)
+            if current is not None and current.window.winfo_exists():
+                current.window.deiconify()
+                current.window.lift()
+                return current
+            self.productivity_hub = ProductivityHub(
+                self.root,
+                APP_DIR / "productivity_tools.json",
+                on_status=lambda message: self.add("PRODUTIVIDADE", message)
+            )
+            return self.productivity_hub
+        except Exception as exc:
+            messagebox.showerror("Ferramentas do JARVIS", str(exc))
+            return None
+
     def close(self):
         self.voice_stop_event.set()
         self.voice_resume_event.set()
+        try:
+            self.desktop_dock.close()
+        except Exception:
+            pass
         self.root.destroy()
 
 
