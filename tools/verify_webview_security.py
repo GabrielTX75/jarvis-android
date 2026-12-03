@@ -126,7 +126,9 @@ assert "return readLegacyEntries(app)" not in MEMORY_STORE
 assert "JarvisMemoryStore.readEntries(this@MainActivity)" in ACTIVITY
 assert "O armazenamento protegido está indisponível" in ACTIVITY
 assert "secure.edit().putString(FACTS_KEY" in MEMORY_STORE
-assert "legacy.edit().remove(FACTS_KEY).commit()" in MEMORY_STORE
+assert "private fun clearLegacy(context: Context): Boolean" in MEMORY_STORE
+assert '.edit().remove(FACTS_KEY).commit()' in MEMORY_STORE
+assert "if (!clearLegacy(context)) return null" in MEMORY_STORE
 assert "JarvisMemoryStore.factsOrNull(ctx)" in ACTIONS
 assert "A memória local está indisponível nesta sessão" in ACTIONS
 assert "JarvisMemoryStore.add(ctx, limpo)" in ACTIONS
