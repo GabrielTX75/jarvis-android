@@ -518,6 +518,22 @@ class JarvisApp:
         self.add("VOCÊ", prompt)
         if self._handle_pending_voice_confirmation(prompt):
             return
+        if self.pending_voice_transcript is not None:
+            decision, command = resolve_transcript_confirmation(
+                self.pending_voice_transcript, prompt
+            )
+            if decision == "confirm":
+                self.pending_voice_transcript = None
+                prompt = command
+                self.add("CONFIRMAÇÃO DE VOZ", "Comando confirmado. Enviando para o JARVIS.")
+            elif decision == "cancel":
+                self.pending_voice_transcript = None
+                self.add("CONFIRMAÇÃO DE VOZ", "Comando cancelado. Nada foi enviado.")
+                self.voice_resume_event.set()
+                return
+            else:
+                self.add("CONFIRMAÇÃO DE VOZ", "Há um comando aguardando. Digite ou diga apenas confirmar ou cancelar.")
+                return
         if self.try_memory_command(prompt):
             self.voice_resume_event.set()
             return
@@ -645,6 +661,7 @@ class JarvisApp:
     def stop_voice_session(self):
         if not self.voice_session_active:
             return
+        self.pending_voice_transcript = None
         self.voice_stop_event.set()
         self.voice_resume_event.set()
         if self.voice_state is not None:
@@ -691,6 +708,7 @@ class JarvisApp:
 
     def _voice_session_finished(self):
         self.voice_session_active = False
+        self.pending_voice_transcript = None
         message = self.voice_error or "MICROFONE DESATIVADO"
         self._voice_ui(False, message)
         self.voice_error = None
