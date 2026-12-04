@@ -24,7 +24,9 @@ from api_services import ApiServiceError, brapi_quote, chat_with_fallback, gemin
 from agents import names as agent_names, system_instruction as agent_instruction
 from memory_store import LocalMemory
 from access_control import AccessController, PERSONAL, SCHOOL
-from voice_session import classify_confirmation, run_continuous_session
+from voice_session import (
+    classify_confirmation, resolve_transcript_confirmation, run_continuous_session
+)
 
 import keyring
 from desktop_tools import capture_screen, read_screen_text
@@ -132,6 +134,7 @@ class JarvisApp:
         self.voice_resume_event.set()
         self.voice_error = None
         self.pending_voice_action = None
+        self.pending_voice_transcript = None
         self.pending_voice_timeout = None
         self.speech_active = False
         self.voice_button = None
@@ -515,6 +518,22 @@ class JarvisApp:
         self.add("VOCÊ", prompt)
         if self._handle_pending_voice_confirmation(prompt):
             return
+        if self.pending_voice_transcript is not None:
+            decision, command = resolve_transcript_confirmation(
+                self.pending_voice_transcript, prompt
+            )
+            if decision == "confirm":
+                self.pending_voice_transcript = None
+                prompt = command
+                self.add("CONFIRMAÇÃO DE VOZ", "Comando confirmado. Enviando para o JARVIS.")
+            elif decision == "cancel":
+                self.pending_voice_transcript = None
+                self.add("CONFIRMAÇÃO DE VOZ", "Comando cancelado. Nada foi enviado.")
+                self.voice_resume_event.set()
+                return
+            else:
+                self.add("CONFIRMAÇÃO DE VOZ", "Há um comando aguardando. Digite ou diga apenas confirmar ou cancelar.")
+                return
         if self.try_memory_command(prompt):
             self.voice_resume_event.set()
             return
@@ -642,6 +661,7 @@ class JarvisApp:
     def stop_voice_session(self):
         if not self.voice_session_active:
             return
+        self.pending_voice_transcript = None
         self.voice_stop_event.set()
         self.voice_resume_event.set()
         if self.voice_state is not None:
@@ -688,6 +708,7 @@ class JarvisApp:
 
     def _voice_session_finished(self):
         self.voice_session_active = False
+        self.pending_voice_transcript = None
         message = self.voice_error or "MICROFONE DESATIVADO"
         self._voice_ui(False, message)
         self.voice_error = None
@@ -696,11 +717,48 @@ class JarvisApp:
         if not self.voice_session_active or self.voice_stop_event.is_set():
             self.voice_resume_event.set()
             return
-        self.entry.delete(0, "end")
-        self.entry.insert(0, text)
+
+        # Sensitive actions already have their own explicit confirmation flow.
+        if self.pending_voice_action is not None:
+            self.entry.delete(0, "end")
+            self.entry.insert(0, text)
+            self.send()
+            return
+
+        if self.pending_voice_transcript is not None:
+            decision, command = resolve_transcript_confirmation(
+                self.pending_voice_transcript, text
+            )
+            if decision == "confirm":
+                self.pending_voice_transcript = None
+                self.entry.delete(0, "end")
+                self.entry.insert(0, command)
+                self.add("CONFIRMAÇÃO DE VOZ", "Comando confirmado. Enviando para o JARVIS.")
+                if self.voice_state is not None:
+                    self.voice_state.set("COMANDO CONFIRMADO • PROCESSANDO")
+                self.send()
+            elif decision == "cancel":
+                self.pending_voice_transcript = None
+                self.add("CONFIRMAÇÃO DE VOZ", "Comando cancelado. Nada foi enviado.")
+                self.speak("Comando cancelado. Pode falar outro comando.")
+            else:
+                self.add(
+                    "CONFIRMAÇÃO DE VOZ",
+                    "Não reconheci confirmar ou cancelar. O comando continua aguardando; "
+                    "diga confirmar ou cancelar."
+                )
+                self.speak("Diga apenas confirmar ou cancelar.")
+            return
+
+        self.pending_voice_transcript = text
+        message = (
+            "Entendi: " + text
+            + ". Diga confirmar para enviar ou cancelar para descartar."
+        )
+        self.add("TRANSCRIÇÃO • CONFIRMAÇÃO", message)
         if self.voice_state is not None:
-            self.voice_state.set("COMANDO RECEBIDO • PROCESSANDO")
-        self.send()
+            self.voice_state.set("AGUARDANDO CONFIRMAÇÃO DO COMANDO")
+        self.speak(message)
 
     def speak(self, text):
         """Speak with a fixed Brazilian Portuguese masculine neural voice."""
