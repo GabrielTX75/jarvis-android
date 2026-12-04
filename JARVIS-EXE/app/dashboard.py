@@ -320,6 +320,10 @@ class JarvisApp:
             self.button(quick, label, action, accent=(i == 0), compact=True).grid(
                 row=0, column=i, sticky="ew", padx=2)
 
+        self.shortcuts_panel = tk.Frame(center_col, bg=BG)
+        self.shortcuts_panel.grid(row=3, column=0, sticky="ew", pady=(8, 0))
+        self.render_home_shortcuts()
+
         right = tk.Frame(shell, bg=BG)
         right.grid(row=0, column=2, sticky="nsew", padx=(8, 0))
         status = self.panel(right, "Status do sistema", 11)
