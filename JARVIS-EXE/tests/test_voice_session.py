@@ -5,7 +5,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-from voice_session import classify_confirmation, run_continuous_session
+from voice_session import (
+    classify_confirmation, resolve_transcript_confirmation, run_continuous_session
+)
 
 
 class WaitTimeoutError(Exception):
@@ -168,6 +170,20 @@ class VoiceSessionTests(unittest.TestCase):
 
         self.assertEqual(len(errors), 1)
         self.assertIn("INTERNET", errors[0])
+
+    def test_transcript_confirmation_gate(self):
+        self.assertEqual(
+            resolve_transcript_confirmation("Abrir agenda", "confirmar"),
+            ("confirm", "Abrir agenda"),
+        )
+        self.assertEqual(
+            resolve_transcript_confirmation("Abrir agenda", "não"),
+            ("cancel", None),
+        )
+        self.assertEqual(
+            resolve_transcript_confirmation("Abrir agenda", "talvez"),
+            ("retry", None),
+        )
 
     def test_explicit_confirmation_phrases(self):
         self.assertEqual(classify_confirmation("Confirmar!"), "confirm")
