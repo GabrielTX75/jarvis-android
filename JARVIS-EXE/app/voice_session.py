@@ -17,6 +17,16 @@ def classify_confirmation(text):
     return None
 
 
+def resolve_transcript_confirmation(command, response):
+    """Return confirm, cancel, or retry for a pending recognized command."""
+    decision = classify_confirmation(response)
+    if decision == "confirm":
+        return "confirm", command
+    if decision == "cancel":
+        return "cancel", None
+    return "retry", None
+
+
 def run_continuous_session(
     speech_module,
     stop_event,
