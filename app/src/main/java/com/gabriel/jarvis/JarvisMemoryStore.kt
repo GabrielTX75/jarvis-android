@@ -187,28 +187,34 @@ internal object JarvisMemoryStore {
         }
     }
 
-    private fun readFolderMirror(context: Context): List<MemoryFactEntry>? = try {
-        val file = mirrorFile() ?: return null
-        if (!file.isFile) return null
-        val raw = file.readBytes()
-        if (raw.size <= 32 || !raw.copyOfRange(0, 4).contentEquals(MIRROR_HEADER)) return null
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, mirrorKey() ?: return null, GCMParameterSpec(128, raw.copyOfRange(4, 16)))
-        decode(String(cipher.doFinal(raw.copyOfRange(16, raw.size)), Charsets.UTF_8))
-    } catch (_: Exception) { null }
+    private fun readFolderMirror(context: Context): List<MemoryFactEntry>? {
+        return try {
+            val file = mirrorFile() ?: return null
+            if (!file.isFile) return null
+            val raw = file.readBytes()
+            if (raw.size <= 32 || !raw.copyOfRange(0, 4).contentEquals(MIRROR_HEADER)) return null
+            val key = mirrorKey() ?: return null
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, raw.copyOfRange(4, 16)))
+            decode(String(cipher.doFinal(raw.copyOfRange(16, raw.size)), Charsets.UTF_8))
+        } catch (_: Exception) { null }
+    }
 
-    private fun mirrorKey(): SecretKey? = try {
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(MIRROR_KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(KeyGenParameterSpec.Builder(
-            MIRROR_KEY_ALIAS,
-            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-        ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .setRandomizedEncryptionRequired(true).build())
-        generator.generateKey()
-    } catch (_: Exception) { null }
+    private fun mirrorKey(): SecretKey? {
+        return try {
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val existing = store.getKey(MIRROR_KEY_ALIAS, null) as? SecretKey
+            if (existing != null) return existing
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            generator.init(KeyGenParameterSpec.Builder(
+                MIRROR_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true).build())
+            generator.generateKey()
+        } catch (_: Exception) { null }
+    }
 
     private fun readLegacyEntries(context: Context): List<MemoryFactEntry> {
         val raw = try {
