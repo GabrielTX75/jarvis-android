@@ -158,7 +158,8 @@ body.code #cp{animation:in .35s ease}
 </style>
 <div id="boot"><pre id="bt"></pre></div>
 <div id="lock"><h1>ACESSO</h1><div id="lm" style="max-width:300px"></div><div style="font-size:11px;color:var(--dim);max-width:300px">Bloqueio de conveniência: não protege seus dados.</div><button id="lr">Falar de novo</button><div id="pinbox" style="display:none;gap:8px"><input id="lp" type="password" inputmode="numeric" maxlength="6" placeholder="PIN" style="width:110px;background:#1a0d02;border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--txt)"><button id="lpb">Entrar com PIN</button></div></div>
-<header><h1>JARVIS</h1><span id="hud"><span id="clk"></span><span class="pill" id="p1">ESCUTA</span><span class="pill" id="p2">VOZ</span><span class="pill" id="p3">IA</span></span><span><button id="tc" class="seg on">Conversa</button> <button id="tk" class="seg">Código</button> <span id="net">…</span> <button id="gb" class="seg" aria-label="Configurações">⚙</button></span></header>
+<button id="gb" type="button" aria-label="Abrir menu principal" aria-expanded="false"><span></span><span></span><span></span></button>
+<header><h1>JARVIS</h1><span id="hud"><span id="clk"></span><span class="pill" id="p1">ESCUTA</span><span class="pill" id="p2">VOZ</span><span class="pill" id="p3">IA</span></span><span><button id="tc" class="seg on">Conversa</button> <button id="tk" class="seg">Código</button> <span id="net">…</span></span></header>
 <main>
 <div class="core" id="core" data-s="boot" role="button" tabindex="0" aria-label="Toque para ligar a escuta ou calar o JARVIS"><canvas id="orb"></canvas></div>
 <div id="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -182,7 +183,8 @@ body.code #cp{animation:in .35s ease}
 <div id="co"></div>
 <div style="font-size:11px;color:var(--dim)">MODO DE DESENVOLVIMENTO: cria projetos com vários arquivos, planeja arquitetura, refatora, depura, otimiza, documenta e revisa segurança de sistemas próprios ou autorizados. Mostra os arquivos e alterações sugeridos; não executa código nem altera outros aplicativos automaticamente. Não há limite artificial de linguagem ou tipo de projeto, mas existem limites técnicos de contexto, tokens, conexão e cota do provedor. Faça backup e revise antes de aplicar.</div>
 </section>
-<div id="set"><div class="sh"><b>Configurações</b><button id="sx2" aria-label="Fechar">✕</button></div>
+<div id="set"><div class="sh"><b>MENU DO JARVIS</b><button id="sx2" aria-label="Fechar">✕</button></div>
+<details class="settings-group" open><summary>Voz e microfone</summary>
 <label>Modo<span><button id="mf" class="seg">Fala</button> <button id="me" class="seg on">Escrever</button></span></label>
 <label>Conversação contínua<input type="checkbox" id="cont" checked></label>
 <label>Escuta automática<input type="checkbox" id="al" checked></label>
@@ -198,11 +200,15 @@ body.code #cp{animation:in .35s ease}
 <label>PIN de recuperação <input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="4 a 6 dígitos" style="width:46%;background:#1a0d02;border:1px solid var(--line);border-radius:8px;padding:6px"></label>
 <label>Microfone <button id="diag">Testar</button></label>
 <div id="vmsg" style="font-size:12px;color:var(--dim);word-break:break-word"></div>
+</details>
+<details class="settings-group"><summary>Perfil, notas e memória</summary>
 <div id="crd"><b>Criador</b> <span id="crs" style="font-size:11px;color:var(--dim)">consultando…</span>
 <div id="crv" style="margin:6px 0;font-size:13px;white-space:pre-wrap"></div>
 <input id="crn" placeholder="Nome do criador"><textarea id="cro" placeholder="Sobre o criador e o projeto"></textarea>
 <button id="crb">Salvar no banco de dados</button></div>
 <section id="organizer"><h3>CENTRAL DE ORGANIZAÇÃO · LOCAL</h3><div style="font-size:11px;color:var(--dim)">Notas e tarefas ficam salvas somente neste navegador/aparelho. Não são lembretes com alarme.</div><input id="noteInput" maxlength="1200" placeholder="Escreva uma nota rápida…"><button id="addNote" type="button">Salvar nota</button><input id="taskInput" maxlength="240" placeholder="Nova tarefa…"><button id="addTask" type="button">Adicionar tarefa</button><div id="orgStatus" aria-live="polite"></div><div id="orgLists"><div class="orglist"><b>NOTAS</b><div id="notesList"></div></div><div class="orglist"><b>TAREFAS</b><div id="tasksList"></div></div></div><div class="row"><button id="exportOrg" type="button" style="flex:1">Exportar organização</button><button id="clearDone" type="button" style="flex:1">Limpar concluídas</button></div><div class="row" style="margin-top:8px"><button id="backupAll" type="button" style="flex:1">Backup completo</button><button id="importAll" type="button" style="flex:1">Restaurar backup</button><input id="backupFile" type="file" accept="application/json,.json" hidden></div><div style="font-size:10px;color:var(--dim)">O backup inclui histórico, notas, tarefas e memórias. Não inclui chaves de API nem PINs.</div><div class="orglist" style="margin-top:10px"><b>MEMÓRIA DE LONGO PRAZO · LOCAL</b><div style="font-size:11px;color:var(--dim);margin:4px 0">Só guarda o que você pedir explicitamente. Fica neste aparelho.</div><input id="memoryInput" maxlength="500" placeholder="Ex.: prefiro respostas curtas…"><div class="row"><button id="addMemory" type="button" style="flex:1">Guardar memória</button><button id="clearMemories" type="button">Apagar tudo</button></div><div id="memoryList"></div></div></section>
+</details>
+<details class="settings-group"><summary>Inteligência artificial e APIs</summary>
 <label>Provedor de IA <select id="provider"><option value="claude">Claude (somente dentro do Artifact)</option><option value="local">API compatível (Groq, OpenAI ou servidor local)</option></select></label>
 <label>Endereço da IA <input id="endpoint" type="url" placeholder="https://api.groq.com/openai/v1/chat/completions" style="width:100%;background:#1a0d02;border:1px solid var(--line);border-radius:8px;padding:7px;color:var(--txt)"></label>
 <label>Identificador do modelo <input id="model" placeholder="Ex.: openai/gpt-oss-120b" style="width:100%;background:#1a0d02;border:1px solid var(--line);border-radius:8px;padding:7px;color:var(--txt)"></label>
@@ -216,10 +222,15 @@ body.code #cp{animation:in .35s ease}
 <div class="row"><button id="testGroq" type="button" style="flex:1">Testar Groq</button> <span id="apiStatusGroq" role="status">Não testada</span></div>
 <div class="row" style="align-items:center"><button id="testAI" type="button" style="flex:1">Testar conexão com a IA</button><span id="aiTestStatus" role="status" style="font-size:11px;color:var(--dim)">Não testada</span></div>
 <div style="font-size:11px;color:var(--dim)">A API compatível pode ser Groq, OpenAI ou um servidor local como Ollama. Padrão sugerido: Groq com endpoint HTTPS e modelo openai/gpt-oss-120b; informe sua própria chave na área protegida. Para servidor local, localhost significa o próprio telefone. O servidor precisa permitir CORS; nunca publique chaves privadas no HTML. Pedidos ao servidor são interrompidos após 45 segundos; use “Parar” para cancelar antes. No APK, comandos autorizados podem abrir apps permitidos e pesquisas no navegador; o JARVIS ainda não lê nem resume automaticamente páginas da web.</div>
+</details>
+<details class="settings-group"><summary>Pesquisa, WhatsApp e integrações</summary>
 <label>Modelo do Claude <select id="tier"><option value="quick">Rápido (melhor para voz)</option><option value="default">Equilibrado (mais lento)</option></select></label>
 <label>Servidor de busca <input id="buscaUrl" placeholder="https://xxxx.workers.dev" style="width:60%;background:#02121a;border:1px solid var(--line);border-radius:8px;padding:6px;color:var(--txt)"></label>
 <label>Senha da busca <input id="buscaToken" type="password" placeholder="senha do servidor" style="width:60%;background:#02121a;border:1px solid var(--line);border-radius:8px;padding:6px;color:var(--txt)"></label><div id="wppBox" style="border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;font-size:12px"><b>WHATSAPP</b><div style="font-size:11px;color:var(--dim)">Responde sozinho enquanto o JARVIS estiver aberto. Em grupos, só responde quando alguém marcar você com @ e seu nome. O WhatsApp pode bloquear contas que usam automação: use por sua conta e risco.</div><label>Seu nome no WhatsApp <input id="wppNome" placeholder="ex.: Gabriel" style="width:60%;background:#02121a;border:1px solid var(--line);border-radius:8px;padding:6px;color:var(--txt)"></label><label><input id="wppAuto" type="checkbox"> Responder sozinho</label><div class="row"><button id="wppAccess" type="button" style="flex:1">Permitir leitura de notificações</button></div><div class="row"><button id="wppArquivos" type="button" style="flex:1">Permitir ler áudios do WhatsApp</button></div><div id="wppStatus" style="font-size:11px;color:var(--dim)"></div><div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px"><b>JARVIS SEMPRE OUVINDO</b><div style="font-size:11px;color:var(--dim)">Diga "Jarvis" com o celular ligado e o JARVIS aparece sobre o que você estiver usando. Funciona offline, sem conta.</div><label><input id="pvAtivo" type="checkbox"> Ouvir "Jarvis" em segundo plano</label><div id="pvStatus" style="font-size:11px;color:var(--dim)"></div><div class="row"><button id="pvOverlay" type="button" style="flex:1">Permitir núcleo flutuante</button></div><div style="font-size:11px;color:var(--dim);margin-top:8px">Para o núcleo abrir apps, pesquisar e colar código no Pydroid 3, ligue a acessibilidade do JARVIS. Ela só cola texto no campo do app que estiver na frente.</div><div class="row"><button id="pvAcess" type="button" style="flex:1">Ativar colagem (acessibilidade)</button></div><div id="pvAcessStatus" style="font-size:11px;color:var(--dim)"></div><div class="row"><button id="verNovidades" type="button" style="flex:1">Ver novidades</button></div><div id="novidadesBox"></div><div class="row"><button id="verCodigos" type="button" style="flex:1">Meus códigos</button></div><div id="codigosBox"></div></div></div></div></div>
+</details>
+<details class="settings-group"><summary>Histórico e exportação</summary>
 <label>Histórico <span><button id="exportTxt" type="button">Exportar TXT</button> <button id="exportJson" type="button">Exportar JSON</button> <button id="clear">Apagar</button></span></label>
+</details>
 </div>
 <footer>Voz nativa Android quando instalado como aplicativo; no navegador usa reconhecimento disponível; o Chrome pode enviar o áudio ao serviço de fala do Google. A IA pode usar Claude Artifact ou um servidor compatível configurado nas opções. No APK, há atalhos nativos limitados para abrir alguns aplicativos e pesquisas no navegador. Isso não concede controle geral do Android. O bloqueio por voz/PIN não é segurança. Comandos “local” rodam sem IA.</footer>
 </main>
@@ -261,4 +272,23 @@ main>.row{width:100%!important;max-width:640px!important;margin:0 auto!important
 #set{background:#050505f5!important;border-left:1px solid #333!important}
 #err{bottom:calc(env(safe-area-inset-bottom) + 70px)!important;background:#090909!important;border-color:#555!important;color:#fff!important}
 #boot{display:none!important}
-</style></body></html>
+</style>
+<style id="jarvis-hamburger-menu">
+#gb{position:fixed!important;top:calc(env(safe-area-inset-top,0px) + 12px)!important;right:14px!important;z-index:40!important;width:46px!important;height:46px!important;padding:11px!important;border:1px solid #555!important;border-radius:14px!important;background:#080808eF!important;display:flex!important;flex-direction:column!important;justify-content:center!important;gap:5px!important;box-shadow:0 0 18px #fff1!important}
+#gb span{display:block!important;width:21px!important;height:2px!important;background:#fff!important;border-radius:2px!important;transition:transform .2s,opacity .2s!important}
+#gb[aria-expanded="true"] span:first-child{transform:translateY(7px) rotate(45deg)!important}
+#gb[aria-expanded="true"] span:nth-child(2){opacity:0!important}
+#gb[aria-expanded="true"] span:last-child{transform:translateY(-7px) rotate(-45deg)!important}
+#set{background:#050505f7!important;border-left:1px solid #444!important;color:#f5f5f5!important;padding:18px 16px calc(24px + env(safe-area-inset-bottom))!important}
+#set .sh{position:sticky!important;top:-18px!important;z-index:2!important;background:#050505!important;padding:12px 0!important;margin-bottom:8px!important;color:#fff!important;letter-spacing:.12em!important}
+.settings-group{border:1px solid #303030!important;border-radius:13px!important;margin:10px 0!important;padding:0 11px!important;background:#0a0a0a!important}
+.settings-group>summary{cursor:pointer!important;list-style:none!important;padding:14px 2px!important;font-weight:650!important;color:#fff!important;letter-spacing:.03em!important}
+.settings-group>summary::-webkit-details-marker{display:none!important}
+.settings-group>summary:after{content:"＋"!important;float:right!important;color:#aaa!important}
+.settings-group[open]>summary:after{content:"−"!important}
+.settings-group>label{display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important;padding:9px 0!important;border-top:1px solid #202020!important}
+.settings-group input,.settings-group select,.settings-group textarea{max-width:100%!important}
+#cofreBox,#wppBox,#organizer,#crd{background:#080808!important;border-color:#333!important;border-radius:10px!important;padding:10px!important}
+#sx2{background:#111!important;color:#fff!important;border:1px solid #444!important;border-radius:9px!important;min-width:36px!important}
+</style>
+</body></html>
