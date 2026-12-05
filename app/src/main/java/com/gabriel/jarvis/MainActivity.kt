@@ -217,6 +217,25 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
                 true
             } catch (_: Exception) { false }
         }
+        @JavascriptInterface fun openWhatsAppChat(number: String, message: String): Boolean {
+            val clean = number.filter { it.isDigit() }
+            if (clean.length !in 10..15) return false
+            return try {
+                val text = message.take(2000)
+                val uri = Uri.parse("https://wa.me/$clean" + if (text.isNotBlank()) "?text=" + Uri.encode(text) else "")
+                runOnUiThread { startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                true
+            } catch (_: Exception) { false }
+        }
+        @JavascriptInterface fun openWhatsAppCall(number: String, video: Boolean): Boolean {
+            val clean = number.filter { it.isDigit() }
+            if (clean.length !in 10..15) return false
+            return try {
+                val uri = Uri.parse("https://wa.me/$clean")
+                runOnUiThread { startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                true
+            } catch (_: Exception) { false }
+        }
         @JavascriptInterface fun startListening() { runOnUiThread { beginListening() } }
         @JavascriptInterface fun stopListening() { runOnUiThread { stopRecognition() } }
         @JavascriptInterface fun speak(text: String, id: String, rate: Float, pitch: Float) { runOnUiThread { speakNative(text, id, rate, pitch) } }
