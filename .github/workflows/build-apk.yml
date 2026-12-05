@@ -126,3 +126,33 @@ jobs:
           files: app/build/outputs/apk/debug/*.apk
           fail_on_unmatched_files: true
           make_latest: true
+
+  publish-dev:
+    name: Publicar APK de desenvolvimento da esfera
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/jarvis/blueprint-apk-exe-shared' }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Baixar APK validado deste build
+        uses: actions/download-artifact@v4
+        with:
+          name: JARVIS-APK
+          path: dist
+
+      - name: Publicar release de desenvolvimento
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-particle-branch-latest
+          name: JARVIS APK — esfera de partículas
+          body: |
+            APK de desenvolvimento com interface de esfera de partículas preta/ciano e atalhos de voz para ambientes de código, pesquisa, vídeos e imagens.
+            Branch: ${{ github.ref_name }}
+            Commit: ${{ github.sha }}
+            Esta é uma versão de desenvolvimento; teste no Android antes de uso diário.
+          files: dist/*.apk
+          fail_on_unmatched_files: true
+          prerelease: true
+          make_latest: false
