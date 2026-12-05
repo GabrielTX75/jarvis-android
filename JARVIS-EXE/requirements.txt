@@ -19,3 +19,4 @@ pygame==2.6.1
 
 # Native Windows toast notifications for reminders
 winotify==1.1.0
+pythonnet==3.0.5

@@ -1,5 +1,14 @@
 # JARVIS EXE — Windows
 
+## Interface principal — esfera de partículas
+
+A janela principal usa uma esfera preta formada por 1.600 partículas, com animações diferentes para repouso, escuta, processamento e fala. Não há menus ou botões laterais: clique na esfera para iniciar/parar a escuta e use o campo inferior para digitar. O campo de texto é uma alternativa à voz; as respostas também são lidas em voz alta.
+
+A interface é servida localmente pelo WebView2 e se comunica com o núcleo Python do JARVIS por uma ponte local do pywebview. O HTML não contém chave de API nem chama diretamente um provedor de IA. O reconhecimento de voz continua no módulo Python existente: ao iniciar a escuta, o aplicativo pede autorização e informa que o áudio será enviado ao Google para transcrição em pt-BR. A escuta não começa automaticamente ao abrir o EXE.
+
+**Requisito do Windows:** Microsoft Edge WebView2 Runtime instalado. As chaves de IA continuam armazenadas no Gerenciador de Credenciais do Windows.
+
+
 ## Implementado nesta etapa (código enviado)
 - Aplicativo desktop em português com chat usando endpoint compatível com OpenAI Chat Completions (inclui Groq).
 - Configuração de endpoint/modelo; chave da API armazenada pelo Windows Credential Manager via pacote keyring.
