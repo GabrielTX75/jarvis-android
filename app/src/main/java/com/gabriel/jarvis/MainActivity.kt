@@ -225,10 +225,11 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
             val safeName = name.trim().take(100)
             if (safeName.isBlank()) return false
             return try {
-                getSharedPreferences("jarvis_wpp_watch", MODE_PRIVATE).edit()
+                val saved = getSharedPreferences("jarvis_wpp_watch", MODE_PRIVATE).edit()
                     .putString("contact_name", safeName).commit()
                 getSharedPreferences("jarvis_wpp_inbox", MODE_PRIVATE).edit().putString("items", "[]").commit()
                 getSharedPreferences("jarvis_wpp", MODE_PRIVATE).edit().putBoolean("auto", false).apply()
+                saved
             } catch (_: Exception) { false }
         }
         @JavascriptInterface fun getWhatsAppWatchContact(): String =
