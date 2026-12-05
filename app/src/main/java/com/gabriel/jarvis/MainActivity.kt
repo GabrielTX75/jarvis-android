@@ -231,6 +231,8 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
                 getSharedPreferences("jarvis_wpp", MODE_PRIVATE).edit().putBoolean("auto", false).apply()
             } catch (_: Exception) { false }
         }
+        @JavascriptInterface fun getWhatsAppWatchContact(): String =
+            getSharedPreferences("jarvis_wpp_watch", MODE_PRIVATE).getString("contact_name", "").orEmpty()
         @JavascriptInterface fun takeWhatsAppInbox(): String {
             val prefs = getSharedPreferences("jarvis_wpp_inbox", MODE_PRIVATE)
             val value = prefs.getString("items", "[]") ?: "[]"
