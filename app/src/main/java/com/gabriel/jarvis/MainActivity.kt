@@ -1255,8 +1255,9 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
                 while (cursor.moveToNext() && result.length() < 8) {
                     val name = if (nameColumn >= 0) cursor.getString(nameColumn).orEmpty() else ""
                     val number = if (numberColumn >= 0) cursor.getString(numberColumn).orEmpty() else ""
-                    val digits = number.filter { it.isDigit() }
-                    if (name.isNotBlank() && digits.length in 10..15 && seen.add(digits)) {
+                    val rawDigits = number.filter { it.isDigit() }
+                    val digits = if (rawDigits.length == 10 || rawDigits.length == 11) "55$rawDigits" else rawDigits
+                    if (name.isNotBlank() && digits.length in 12..15 && seen.add(digits)) {
                         result.put(JSONObject().put("name", name.take(100)).put("number", digits))
                     }
                 }
