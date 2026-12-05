@@ -768,8 +768,12 @@ function waKey(value){
  return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
   .replace(/^(minha|meu|da|do)\s+/,"").trim();
 }
+function waLookupName(value){
+ return String(value||"").normalize("NFC").replace(/^(minha|meu|da|do)\\s+/i,"").trim();
+}
 function waOpenDraft(phone,message){
- const number=String(phone||"").replace(/\D/g,"");
+ let number=String(phone||"").replace(/\\D/g,"");
+ if(number.length===10||number.length===11)number="55"+number;
  if(number.length<10||number.length>15)return false;
  try{
   if(ANDROID&&window.JarvisAndroid?.openWhatsAppChat)
@@ -823,7 +827,8 @@ async function handleWhatsAppConversation(text){
   }
   if(/^(cancelar|cancela|desistir)$/i.test(input)){waPendingConversation=null;return "Certo. Cancelei a preparação da mensagem."}
   if(!/^\+?[\d\s().-]+$/.test(input)){
-   const found=await waSearchContacts(waKey(input));
+   let found=await waSearchContacts(waLookupName(input));
+   if(!found.items.length&&waLookupName(input)!==waKey(input))found=await waSearchContacts(waKey(input));
    if(found.items.length===1){
     const pending=waPendingConversation,selected=found.items[0];waPendingConversation=null;
     waSessionAliases[waKey(pending.contact)]=selected.number;
@@ -846,7 +851,8 @@ async function handleWhatsAppConversation(text){
   const ok=waOpenDraft(number,message);
   return ok?"Abri a conversa de "+contact+" com a mensagem preparada. Confira e toque em Enviar no WhatsApp.":"Não consegui abrir o WhatsApp.";
  }
- const found=await waSearchContacts(waKey(contact));
+ let found=await waSearchContacts(waLookupName(contact));
+ if(!found.items.length&&waLookupName(contact)!==waKey(contact))found=await waSearchContacts(waKey(contact));
  if(found.items.length===1){
   const selected=found.items[0];waSessionAliases[waKey(contact)]=selected.number;
   const ok=waOpenDraft(selected.number,message);
