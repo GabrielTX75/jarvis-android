@@ -1327,14 +1327,14 @@ class JarvisApp:
             return True
 
         match = re.match(
-            r"^(?:jarvis[, ]*)?(?:manda|envia|enviar)\\s+(?:uma\\s+)?mensagem\\s+(?:para|pra|pro)\\s+(.+?)\\s+(?:perguntando|dizendo|falando\\s+que)\\s+(.+)$",
+            r"^(?:jarvis[, ]*)?(?:manda|envia|enviar)\s+(?:uma\s+)?mensagem\s+(?:para|pra|pro)\s+(.+?)\s+(?:perguntando|dizendo|falando\s+que)\s+(.+)$",
             text, re.I
         )
         if not match:
             return False
         contact = re.sub(r"^(minha|meu|da|do)\s+", "", match.group(1).strip(), flags=re.I)
         raw_message = match.group(2).strip()
-        if re.search(r"perguntando\s+como\\s+(?:ela|ele|você|voce)\\s+(?:está|esta|tá|ta)", raw_message, re.I):
+        if re.search(r"perguntando\s+como\s+(?:ela|ele|você|voce)\s+(?:está|esta|tá|ta)", raw_message, re.I):
             message = "Oi! Como você está?"
         else:
             message = re.sub(r"^(perguntando|dizendo)\s+", "", raw_message, flags=re.I).strip()
