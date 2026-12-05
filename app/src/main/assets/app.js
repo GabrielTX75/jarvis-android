@@ -659,51 +659,41 @@ $("#tier").value=S.tier;$("#tier").onchange=e=>{S.tier=e.target.value;saveSet()}
 function setMode(m,u){S.mode=m;document.body.classList.toggle("fala",m==="fala");$("#mf").classList.toggle("on",m==="fala");$("#me").classList.toggle("on",m!=="fala");if(m==="fala"){S.auto=true;S.cont=true;$("#auto").checked=true;$("#cont").checked=true;if(u&&$("#lock").style.display!=="flex")start()}saveSet()}
 $("#mf").onclick=()=>setMode("fala",true);$("#me").onclick=()=>setMode("escrever",true);setMode(S.mode==="fala"?"fala":"escrever",false);
 S.hist.forEach(x=>draw(x.r,x.t,x.loc,x.ts));
-(()=>{const cv=$("#orb"),x=cv.getContext("2d"),D=Math.min(devicePixelRatio||1,1.5),RM=matchMedia("(prefers-reduced-motion:reduce)").matches,NS=RM?240:(innerWidth<700?460:1100),NV=RM?40:(innerWidth<700?110:160);
-let W=0;const rn=(a,b)=>a+Math.random()*(b-a),P=[],V=[];
-for(let i=0;i<NS;i++){const rim=Math.random()<.7,rho=rim?rn(.9,1.04):rn(.3,.9),u=Math.random()*2-1,a=Math.random()*6.2832,r=Math.sqrt(1-u*u);
- const pos=[Math.cos(a)*r*rho,u*rho,Math.sin(a)*r*rho],radial=Math.random()<.3;
- let d=radial?pos.slice():[-Math.sin(a),rn(-.3,.3),Math.cos(a)];const l=Math.hypot(d[0],d[1],d[2])||1;
- P.push({p:pos,d:[d[0]/l,d[1]/l,d[2]/l],L:rn(.02,.11)*(radial?1.7:1)*(rim?1:.7),ph:rn(0,6.28),sp:rn(.8,3.2),h:Math.random(),rim})}
-for(let i=0;i<NV;i++)V.push({a:Math.random()*6.2832,r:rn(.05,.42),sp:rn(.6,1.8),z:rn(-1,1),h:Math.random()});
-const ramp=(h,al)=>h<.14?`rgba(238,252,255,${al})`:h<.5?`rgba(94,226,255,${al})`:h<.85?`rgba(28,174,224,${al})`:`rgba(8,92,150,${al})`;
-const C={boot:"70,220,255",idle:"70,220,255",listen:"112,235,255",trans:"170,245,255",proc:"35,170,235",speak:"210,250,255",confirm:"225,250,255",err:"255,90,110"},E={boot:.2,idle:.22,listen:.5,trans:.9,proc:.7,speak:.85,confirm:.35,err:.4};
-let t=0,en=.2,rot=0,fr=0;
-function size(){W=cv.getBoundingClientRect().width;cv.width=cv.height=W*D;x.setTransform(D,0,0,D,0,0)}
+(()=>{const cv=$("#orb"),x=cv.getContext("2d"),D=Math.min(devicePixelRatio||1,2),ROWS=40,COLS=40,PTS=[];
+let W=0,H=0,SZ=0,angle=0,lastFrame=0,level=0;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ease=v=>v*v*(3-2*v);
+const norm=v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return[v[0]/l,v[1]/l,v[2]/l]};
+for(let i=0;i<ROWS;i++){const phi=-Math.PI/2+(i+.5)/ROWS*Math.PI;for(let j=0;j<COLS;j++){const th=j/COLS*Math.PI*2;const grid=[Math.cos(th)*Math.cos(phi),Math.sin(phi),Math.sin(th)*Math.cos(phi)];const rnd=norm([Math.random()*2-1,Math.random()*2-1,Math.random()*2-1]);PTS.push({g:grid,r:rnd,d:Math.random(),k:Math.random()*Math.PI*2})}}
+function size(){const rect=cv.getBoundingClientRect();W=rect.width;H=rect.height;SZ=Math.min(W,H);cv.width=Math.max(1,Math.round(W*D));cv.height=Math.max(1,Math.round(H*D));x.setTransform(D,0,0,D,0,0)}
 addEventListener("resize",size);size();
-(function f(){requestAnimationFrame(f);if(document.hidden||document.body.classList.contains("code")||!W)return;
-const s=$("#core").dataset.s,col=C[s]||C.idle;if((s==="idle"||s==="confirm"||s==="boot")&&(++fr&1))return;t+=.016;
-let g=E[s]??.2;if(s==="speak"||s==="trans")g*=.6+.4*Math.abs(Math.sin(t*7.3)*Math.sin(t*3.1)+.3*Math.sin(t*13));
-en+=(g-en)*.1;rot+=.003+en*(s==="proc"?.05:.012);
-x.clearRect(0,0,W,W);x.globalCompositeOperation="lighter";x.lineCap="round";
-const k=W/350,c=W/2,R=W*.32*(1+en*.07),ca=Math.cos(rot),sa=Math.sin(rot),ct=.96,st=.3;
-// amber halo
-let gr=x.createRadialGradient(c,c,R*.6,c,c,R*1.5);gr.addColorStop(0,`rgba(${col},${.18+en*.12})`);gr.addColorStop(.6,`rgba(${col},.06)`);gr.addColorStop(1,`rgba(${col},0)`);x.fillStyle=gr;x.beginPath();x.arc(c,c,R*1.5,0,6.3);x.fill();
-// fiery shell of streaks
-const pr=p=>{const X=p[0]*ca-p[2]*sa,Z0=p[0]*sa+p[2]*ca,Y=p[1]*ct-Z0*st,Z=p[1]*st+Z0*ct;return[X,Y,Z]};
-for(const q of P){const a=pr(q.p),dp=(a[2]+1)/2,rr=Math.hypot(a[0],a[1]),fl=.55+.45*Math.sin(t*q.sp+q.ph);
- const al=Math.min(1,(q.rim?.55+.45*dp:.12+.3*dp)*fl*(.8+en*.5));if(al<.05)continue;
- const L=q.L*R*(.7+.6*rr)*(1+en*.25),tb=pr([q.p[0]+q.d[0]*q.L,q.p[1]+q.d[1]*q.L,q.p[2]+q.d[2]*q.L]);
- x.strokeStyle=ramp(q.h,al);x.lineWidth=(q.h<.14?1.7:1.1)*Math.max(.9,k);
- x.beginPath();x.moveTo(c+a[0]*R,c+a[1]*R);x.lineTo(c+a[0]*R+(tb[0]-a[0])*L*4,c+a[1]*R+(tb[1]-a[1])*L*4);x.stroke()}
-// horizontal flare streaks like the reference
-for(let j=0;j<12;j++){const y=c+R*Math.sin(j*2.1+rot*.5)*.8,w=R*(.5+.5*((j*37)%11)/11),fl=.4+.6*Math.sin(t*(1.2+j*.2)+j);
- x.strokeStyle=ramp(j/12,(.12+.3*fl)*(.8+en*.6));x.lineWidth=(.8+(j%3)*.5)*k;x.beginPath();x.moveTo(c-w*(.6+.4*fl),y);x.lineTo(c+w*(.6+.4*fl),y);x.stroke()}
-// vortex sparks spiralling into the core
-for(const v of V){const th=v.a+t*v.sp*(1.6-v.r*2.2)+rot,rr=R*v.r,px=c+Math.cos(th)*rr,py=c+Math.sin(th)*rr*.5+v.z*R*.04*Math.sin(th*2);
- const al=(.35+.5*Math.sin(t*2+v.a*3))*(.5+en*.6);x.fillStyle=ramp(v.h,Math.min(1,al));x.beginPath();x.arc(px,py,(.8+v.h*1.2)*k,0,6.3);x.fill()}
-// bright tangled rings at the centre
-for(let j=0;j<6;j++){const an=rot*(1.8+j*.45)+j*1.1,rx=R*(.2+.04*j),ry=rx*(.3+.12*((j*5)%4)),ox=Math.cos(t*.6+j)*R*.03,oy=Math.sin(t*.5+j*2)*R*.03;
- x.strokeStyle=`rgba(255,${214+j*5},${120+j*14},${.4+en*.3})`;x.lineWidth=(1.2+(j%2)*.6)*k;x.beginPath();x.ellipse(c+ox,c+oy,rx,ry,an,0,6.3);x.stroke()}
-// white-hot centre
-gr=x.createRadialGradient(c,c,0,c,c,R*.3);gr.addColorStop(0,`rgba(255,250,232,${.75+en*.2})`);gr.addColorStop(.35,`rgba(255,200,90,${.3+en*.3})`);gr.addColorStop(1,`rgba(${col},0)`);x.fillStyle=gr;x.beginPath();x.arc(c,c,R*.3,0,6.3);x.fill();
-// thin HUD ring + marks
-x.strokeStyle=`rgba(${col},.2)`;x.lineWidth=1;x.beginPath();x.arc(c,c,R*1.2,0,6.3);x.stroke();
-x.fillStyle=`rgba(${col},.4)`;x.fillRect(W*.07,W*.1,W*.6,2);x.fillRect(W*.96,W*.12,1.5,W*.6);
-x.strokeStyle=`rgba(${col},.45)`;x.lineWidth=1;const gx=W*.9,gy=W*.84,gR=W*.045;x.beginPath();x.arc(gx,gy,gR,0,6.3);x.stroke();x.beginPath();x.arc(gx,gy,gR*.55,0,6.3);x.stroke();
-x.globalCompositeOperation="source-over";
-})()})();
-(()=>{const L=["JARVIS · inicialização","Interface holográfica: carregada","Reconhecimento de voz: "+((SR||ANDROID)?"disponível":"indisponível"),"Síntese de voz: "+("speechSynthesis" in window?"disponível":"indisponível"),"Rede: "+(navigator.onLine?"online":"offline"),"Aguardando ordens, senhor."];let i=0;const o=$("#bt"),b=$("#boot");b.onclick=()=>{b.remove();(async()=>{try{const p=window.claude&&claude.use?await claude.use("permissions"):null;if(p)await p.request(["sample"])}catch{}})();S.vp?lock():(S.listenAuto?start():idle())};(function n(){if(!b.isConnected)return;if(i<L.length){o.textContent+=L[i++]+"\n";setTimeout(n,320)}else{o.textContent+="\n▶ Toque na tela para ativar a escuta"}})()})();
+(function drawFrame(ms){requestAnimationFrame(drawFrame);if(document.hidden||document.body.classList.contains("code")||!W||!H)return;
+const dt=lastFrame?Math.min((ms-lastFrame)/1000,.05):.016;lastFrame=ms;const t=ms/1000;
+const state=$("#core").dataset.s||"idle",listening=state==="listen"||state==="trans",speaking=state==="speak",processing=state==="proc";
+const targetSpin=speaking ? .6 : listening ? .15 : processing ? .32 : .5;
+angle+=targetSpin*dt;
+const breath=speaking ? 0 : listening ? .035 : .012;
+const activity=clamp(.55+.45*Math.sin(t*5.3)*Math.sin(t*2.1+1)+.15*Math.sin(t*11),0,1);
+level+=(activity-level)*(1-Math.exp(-dt*10));
+const morph=speaking ? (.4+.6*level) : 0;
+const radius=SZ*.43*(speaking ? 1 : 1+breath*Math.sin(t*2.2));
+const ca=Math.cos(angle),sa=Math.sin(angle),cx=W/2,cy=H/2;
+x.clearRect(0,0,W,H);x.fillStyle="#fff";
+const dot=D>1 ? 1.15 : 1;
+for(const p of PTS){
+ const m=ease(clamp(morph*1.3-p.d*.3,0,1));
+ const v=norm([p.g[0]+(p.r[0]-p.g[0])*m,p.g[1]+(p.r[1]-p.g[1])*m,p.g[2]+(p.r[2]-p.g[2])*m]);
+ const wob=Math.sin(v[0]*3+t*2.1)*Math.sin(v[1]*3.4-t*1.7)*Math.sin(v[2]*3+t*1.3);
+ const ripple=listening ? .05*Math.sin(v[1]*7-t*3.5) : 0;
+ const pulse=speaking ? wob*.09*(.5+level)*m : 0;
+ const rad=1+pulse+Math.sin(t*6+p.k)*.015*m+ripple;
+ const rx=(v[0]*rad)*ca+(v[2]*rad)*sa,ry=v[1]*rad,depth=.72+.28*((v[2]+1)/2);
+ x.globalAlpha=depth;x.fillRect(cx+rx*radius-dot/2,cy-ry*radius-dot/2,dot,dot);
+}
+x.globalAlpha=1;
+})();
+// Estados da esfera ligados ao reconhecimento, processamento e fala do JARVIS.
+(()=>{const b=$("#boot");if(b)b.remove();setTimeout(()=>{if(S.vp)lock();else if(S.listenAuto)start();else idle()},350)})();
 const CA={gerar:"Implemente a funcionalidade solicitada com código completo e pronto para integração",projeto:"Projete e gere um projeto funcional de ponta a ponta. Primeiro apresente a árvore de arquivos; depois entregue cada arquivo completo em seu próprio bloco de código, com caminho e linguagem. Inclua configuração, tratamento de erros, validação, testes e instruções de execução. Não omita arquivos essenciais nem substitua implementação por pseudocódigo.",refatorar:"Analise o código e proponha uma refatoração profissional. Preserve o comportamento existente, melhore arquitetura, legibilidade, modularidade, tipagem e tratamento de erros. Mostre os arquivos completos alterados e explique riscos de migração.",explicar:"Explique o código linha por linha, em português, incluindo fluxo, dependências e decisões",erros:"Atue como engenheiro de depuração. Identifique causas prováveis, diferencie fatos de hipóteses, corrija os problemas e entregue a versão completa corrigida. Se faltar log ou contexto, diga exatamente o que precisa.",testes:"Crie testes automatizados relevantes, incluindo casos normais, limites e falhas. Mostre como executar e o que cada teste valida. Não diga que foram executados.",docs:"Gere documentação técnica completa e útil, incluindo comentários, README, instalação, configuração, uso e solução de problemas",estrutura:"Projete uma estrutura de pastas escalável, explique a responsabilidade de cada módulo e gere o conteúdo inicial completo dos arquivos principais",seguranca:"Faça uma revisão defensiva do meu próprio projeto ou de um projeto que tenho autorização para avaliar. Procure falhas de validação, autenticação, autorização, exposição de segredos, dependências inseguras e configurações perigosas. Priorize por gravidade e apresente correções verificáveis. Não tente invadir terceiros nem extrair dados.",otimizar:"Analise gargalos prováveis e otimize desempenho, memória, bateria, rede e inicialização sem quebrar funcionalidades. Explique como medir e comparar.",comparar:"Compare as duas versões (separadas por uma linha =====): liste diferenças, riscos, compatibilidade e qual é melhor"};
 const SYSC="Você é o JARVIS CODE, um engenheiro de software sênior, arquiteto de sistemas, revisor e professor técnico. Responda em português do Brasil. OBJETIVO: resolver a tarefa de engenharia de forma completa, sem impor limites artificiais de linguagem, framework, tamanho de projeto ou complexidade. Os limites reais são contexto, tokens, tempo, conexão e cota do provedor; se a tarefa exceder isso, divida em etapas numeradas, preserve decisões e continue do ponto exato quando solicitado. QUALIDADE: prefira implementação real a pseudocódigo; use arquitetura modular, nomes claros, tipagem quando disponível, validação de entrada, tratamento de erros, logs sem segredos, acessibilidade, segurança por padrão e testes. PROJETOS: quando houver vários arquivos, comece pela árvore de diretórios e depois entregue cada arquivo completo em bloco separado, identificando caminho e linguagem; não omita arquivos necessários nem invente APIs. MANUTENÇÃO: preserve interfaces e comportamento existente, explique migrações e destaque incompatibilidades. DEPURAÇÃO: separe fatos, hipóteses e dados faltantes; não invente logs ou resultados. SEGURANÇA: ajude a desenvolver, auditar e testar sistemas do usuário ou com autorização explícita; não forneça instruções para invasão não autorizada, roubo ou extração de dados, malware, persistência furtiva, evasão ou destruição. Para esses pedidos, ofereça alternativa defensiva ou laboratório controlado. HONESTIDADE: este modo não executa nem testa o código e não altera automaticamente os arquivos do aparelho; nunca diga que rodou, compilou, instalou ou validou algo sem evidência. Quando faltarem requisitos essenciais, faça uma pergunta objetiva; caso contrário, declare suposições razoáveis e avance. Explique decisões importantes sem encher a resposta de texto.";
 const EXT={python:"py",py:"py",javascript:"js",js:"js",jsx:"jsx",typescript:"ts",ts:"ts",tsx:"tsx","html/css":"html",html:"html",css:"css",java:"java","c#":"cs",csharp:"cs",cs:"cs",sql:"sql",kotlin:"kt",kt:"kt",json:"json",bash:"sh",sh:"sh",go:"go",rust:"rs",rs:"rs",c:"c","c++":"cpp",cpp:"cpp",php:"php",ruby:"rb",rb:"rb",swift:"swift",dart:"dart",r:"r",lua:"lua",scala:"scala",powershell:"ps1",ps1:"ps1"};
