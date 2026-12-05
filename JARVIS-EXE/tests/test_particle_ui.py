@@ -11,8 +11,8 @@ class ParticleUiTests(unittest.TestCase):
         html = (APP / "particle_ui.html").read_text(encoding="utf-8")
         self.assertIn('<canvas id="c"', html)
         self.assertIn('id="message"', html)
-        self.assertIn("pywebview.api.send_message", html)
-        self.assertIn("pywebview.api.toggle_voice", html)
+        self.assertIn("a.send_message(text)", html)
+        self.assertIn("a.toggle_voice()", html)
         self.assertIn("window.setMode", html)
 
     def test_html_does_not_contain_provider_api_key_or_direct_fetch(self):

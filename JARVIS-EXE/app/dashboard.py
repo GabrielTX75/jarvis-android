@@ -372,7 +372,7 @@ class JarvisApp:
         style.map("Jarvis.TButton", background=[("active", "#14506d")])
 
     def draw_core(self):
-        if not hasattr(self, "hero"):
+        if getattr(self, "external_ui", False) or not hasattr(self, "hero"):
             return
         c = self.hero
         c.delete("all")

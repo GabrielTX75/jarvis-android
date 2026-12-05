@@ -86,6 +86,7 @@ def main():
         try:
             root = tk.Tk()
             app = JarvisApp(root)
+            app.external_ui = True
             root.withdraw()
             # The EXE is voice-first: typed messages are also read aloud.
             app.config["speak_replies"] = True
