@@ -89,3 +89,18 @@ A interface visual foi preservada. O JavaScript agora é um arquivo local `app.j
 - O hash do PIN do cofre é criado e verificado em Kotlin com PBKDF2-HMAC-SHA256. A WebView recebe apenas o resultado booleano; não consegue ler o hash nem gravá-lo diretamente.
 - Notas, tarefas e histórico ainda ficam em localStorage; não estão cobertos pela criptografia da memória factual.
 - Foram adicionados testes de compatibilidade do formato PBKDF2 anterior e das regras de memória. A compilação CI e a validação física no Galaxy A06 ainda precisam ser executadas.
+
+## Interface de partículas e atalhos Android (branch de desenvolvimento)
+
+A interface do APK usa a esfera de partículas em preto/ciano, com entrada de texto na parte inferior e controle de voz pela própria esfera. Como a barra superior fica oculta, os atalhos por voz "abrir configurações", "modo código" e "voltar para conversa" permitem acessar essas áreas.
+
+Comandos diretos adicionados:
+- "Abra o Pydroid 3" para abrir o ambiente Python instalado no aparelho.
+- "Abra o CodePen", "Abra o Replit", "Abra o StackBlitz", "Abra o CodeSandbox", "Abra o Google Colab", "Abra o W3Schools" ou "Abra o GitHub" para abrir esses ambientes no navegador padrão do Android.
+- "Assista [assunto]" para abrir uma busca de vídeos no YouTube.
+- "Mostre fotos de [assunto]" para abrir a pesquisa de imagens do Google.
+- "Pesquise [assunto]" para encaminhar uma busca ao mecanismo configurado ou ao Google.
+
+Os sites são abertos no navegador padrão do Android, não dentro de uma sessão autenticada criada pelo JARVIS. Se o navegador já estiver conectado à conta do usuário, ele poderá reutilizar a sessão que o próprio navegador disponibilizar. O APK não recebe senhas nem tokens desses sites. Abrir um ambiente de programação não significa que o JARVIS já consiga preencher, executar ou publicar código automaticamente nele; essa automação por site exige integração adicional e deve respeitar o fluxo de login e confirmação de cada serviço.
+
+A geração de Python já possui fluxo próprio para o Pydroid 3. Suporte de geração/transferência direta para CodePen e outros ambientes web ainda é uma etapa separada.
