@@ -448,6 +448,15 @@ function salvarAPIs(){
  limparCamposAPI();preencherCofre();
  cofreMsg(count?count+" chave(s) salva(s) no armazenamento criptografado.":"Nenhuma chave nova informada; as existentes foram mantidas.");
 }
+window.jarvisApiImportResult=(ok,message)=>{
+ cofreMsg(String(message|| (ok?"Arquivo importado.":"Falha na importação.")));
+ if(ok){preencherCofre();testarAPI("groq");}
+};
+$("#importApiFile").onclick=()=>{
+ if(!ANDROID||!window.JarvisAndroid?.chooseApiFile){cofreMsg("Importação disponível somente no APK Android.");return}
+ cofreMsg("Selecione o arquivo api_keys.properties.");
+ try{window.JarvisAndroid.chooseApiFile()}catch{cofreMsg("Não foi possível abrir os arquivos.")}
+};
 function testarAPI(id){
  const status=$("#apiStatus"+id[0].toUpperCase()+id.slice(1));
  if(!ANDROID||!window.JarvisAndroid?.testApi){if(status)status.textContent="Disponível apenas no APK instalado";return}
