@@ -21,7 +21,9 @@ class WhatsAppHub:
     @staticmethod
     def normalize_phone(phone: str) -> str:
         digits = re.sub(r"\D", "", str(phone or ""))
-        if not 10 <= len(digits) <= 15:
+        if len(digits) in (10, 11):
+            digits = "55" + digits
+        if not 12 <= len(digits) <= 15:
             raise ValueError("Use o telefone com código do país, DDD e número.")
         return digits
 
