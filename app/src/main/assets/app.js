@@ -883,7 +883,14 @@ async function handleWhatsAppConversation(text){
 
 
 async function pollWhatsAppInbox(){
- if(!ANDROID||!window.JarvisAndroid?.takeWhatsAppInbox||document.hidden||S.busy||waInboxBusy||!waMonitoringReady)return;
+ if(!ANDROID||!window.JarvisAndroid?.takeWhatsAppInbox||document.hidden||S.busy||waInboxBusy)return;
+ if(!waMonitoringReady){
+  try{
+   const watched=String(window.JarvisAndroid.getWhatsAppWatchContact?.()||"");
+   waMonitoringReady=!!(watched&&window.JarvisAndroid.notificationAccessEnabled?.());
+  }catch{}
+ }
+ if(!waMonitoringReady)return;
  let items=[];
  try{items=JSON.parse(String(window.JarvisAndroid.takeWhatsAppInbox()||"[]"))}catch{return}
  if(!Array.isArray(items)||!items.length)return;
