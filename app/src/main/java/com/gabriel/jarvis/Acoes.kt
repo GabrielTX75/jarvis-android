@@ -63,26 +63,12 @@ object Acoes {
         "Para conversar ou responder uma pergunta, responda em texto curto, sem JSON."
     ).joinToString("\n")
 
-    // Respostas locais e somente de leitura que não precisam de uma segunda autorização.
-    private val ACOES_SEM_CONFIRMACAO_PARA_IA = setOf(
-        "bateria", "hora", "data", "calcular", "status_codigo", "security_lab", "money_lab"
-    )
-
-    // Mesmo quando o comando veio diretamente da voz, estas ações merecem confirmação.
-    private val ACOES_SENSIVEIS = setOf(
-        "tocar", "digitar", "esquecer", "apagar_anotacoes",
-        "organizar_downloads", "desfazer_organizacao"
-    )
-
     /**
-     * Chamadas de ferramenta vindas do modelo são propostas, não autorização.
-     * Apenas consultas locais de baixo risco podem ser executadas sem confirmação.
+     * Chamadas do modelo são propostas, não autorização.
+     * A política pura também pode ser reutilizada pelo futuro adaptador desktop.
      */
-    fun requerConfirmacao(acao: String, origemModelo: Boolean): Boolean {
-        val nome = acao.trim().lowercase(Locale.ROOT)
-        if (origemModelo) return nome !in ACOES_SEM_CONFIRMACAO_PARA_IA
-        return nome in ACOES_SENSIVEIS
-    }
+    fun requerConfirmacao(acao: String, origemModelo: Boolean): Boolean =
+        ToolExecutionPolicy.requiresConfirmation(acao, origemModelo)
 
     /** Descreve a ação com os argumentos que serão usados, antes de pedir autorização. */
     fun resumoAcao(acao: String, args: JSONObject): String {
