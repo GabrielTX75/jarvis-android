@@ -542,6 +542,8 @@ function scheduleReminderCommand(text){
 async function handle(text){
  stopRec();clearErr();S.quiet=0;S.cut=false;S.said="";const my=++S.req;
  addMsg("user",text);
+ const waReply=await handleWhatsAppConversation(text);
+ if(waReply){addMsg("ai",waReply,true);S.busy=true;await speak(waReply);if(my!==S.req)return;return after()}
  const reminderReply=scheduleReminderCommand(text);
  if(reminderReply){addMsg("ai",reminderReply,true);S.busy=true;await speak(reminderReply);if(my!==S.req)return;return after()}
  const sc=seriousVoiceCommand(text);
@@ -758,47 +760,54 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden){stopRec();
 setTimeout(idle,600);
 
 
-
-/* Central de Comunicação: o WhatsApp sempre exige ação explícita do usuário. */
-function waNumber(){return String($("#waPhone")?.value||"").replace(/\\D/g,"")}
-function waOpen(mode){
- const phone=waNumber(),message=String($("#waMessage")?.value||"").trim(),status=$("#waStatus");
- if(phone.length<10||phone.length>15){status.textContent="Informe o número com código do país, DDD e número.";return}
- let ok=false;
+ 
+/* WhatsApp por conversa: não existe painel separado. */
+let waPendingConversation=null;
+const waSessionAliases=Object.create(null);
+function waKey(value){
+ return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
+  .replace(/^(minha|meu|da|do)\s+/,"").trim();
+}
+function waOpenDraft(phone,message){
+ const number=String(phone||"").replace(/\D/g,"");
+ if(number.length<10||number.length>15)return false;
  try{
-  if(window.JarvisAndroid){
-   ok=mode==="message"?!!window.JarvisAndroid.openWhatsAppChat(phone,message):!!window.JarvisAndroid.openWhatsAppCall(phone,mode==="video");
-  }else{
-   const url="https://wa.me/"+phone+(mode==="message"&&message?"?text="+encodeURIComponent(message):"");
-   window.open(url,"_blank","noopener");
-   ok=true;
+  if(ANDROID&&window.JarvisAndroid?.openWhatsAppChat)
+   return !!window.JarvisAndroid.openWhatsAppChat(number,String(message||"").slice(0,2000));
+  window.open("https://wa.me/"+number+"?text="+encodeURIComponent(String(message||"").slice(0,2000)),"_blank","noopener");
+  return true;
+ }catch{return false}
+}
+function waNaturalMessage(raw){
+ const phrase=String(raw||"").trim().replace(/[.!?]+$/,"");
+ if(/perguntando\s+(?:como\s+(?:ela|ele|voce)\s+esta|como\s+(?:ela|ele)\s+ta)/i.test(phrase))
+  return "Oi! Como você está?";
+ if(/^como\s+(?:ela|ele|voce)\s+esta$/i.test(phrase)||/^como\s+(?:ela|ele)\s+ta$/i.test(phrase))
+  return "Oi! Como você está?";
+ return phrase.replace(/^perguntando\s+/i,"").replace(/^dizendo\s+/i,"");
+}
+async function handleWhatsAppConversation(text){
+ const input=String(text||"").trim();
+ if(waPendingConversation){
+  const digits=input.replace(/\D/g,"");
+  if(digits.length>=10&&digits.length<=15){
+   const pending=waPendingConversation;waPendingConversation=null;
+   waSessionAliases[waKey(pending.contact)]=digits;
+   const ok=waOpenDraft(digits,pending.message);
+   return ok?"Encontrei o número que você informou e abri o WhatsApp com a mensagem preparada. Confira o destinatário e toque em Enviar; eu não envio sem sua confirmação.":"Não consegui abrir o WhatsApp. Confira se ele está instalado.";
   }
- }catch(_){}
- status.textContent=ok?(mode==="message"?"Conversa aberta com a mensagem preparada. Revise e toque em Enviar no WhatsApp.":"Conversa aberta. Inicie a chamada de voz ou vídeo dentro do WhatsApp."):"Não foi possível abrir o WhatsApp. Confira se ele está instalado.";
-}
-function waRenderScheduled(){
- const box=$("#waList");if(!box)return;box.textContent="";
- const items=load("jv_wa_scheduled",[]).filter(x=>x&&x.at>Date.now()).sort((a,b)=>a.at-b.at);
- if(!items.length){box.textContent="Nenhum lembrete programado.";return}
- for(const item of items){
-  const row=document.createElement("div");row.style.cssText="border-top:1px solid #333;padding:8px 0;font-size:11px";
-  const info=document.createElement("div");info.textContent=new Date(item.at).toLocaleString("pt-BR")+" · "+item.phone+" · "+item.message.slice(0,90);row.appendChild(info);
-  const open=document.createElement("button");open.type="button";open.textContent="Abrir mensagem";open.onclick=()=>{if($("#waPhone"))$("#waPhone").value=item.phone;if($("#waMessage"))$("#waMessage").value=item.message;waOpen("message")};row.appendChild(open);box.appendChild(row);
+  if(/^(cancelar|cancela|desistir)$/i.test(input)){waPendingConversation=null;return "Certo. Cancelei a preparação da mensagem."}
+  return "Ainda preciso do número com DDI e DDD para identificar esse contato. Ou diga “cancelar”.";
  }
+ const match=input.match(/^(?:jarvis[, ]*)?(?:manda|envia|enviar)\s+(?:uma\s+)?mensagem\s+(?:para|pra|pro)\s+(.+?)\s+(?:perguntando|dizendo|falando\s+que)\s+(.+)$/i);
+ if(!match)return null;
+ const contact=match[1].trim(),message=waNaturalMessage(match[2]);
+ if(!message)return "Qual mensagem você quer preparar?";
+ const number=waSessionAliases[waKey(contact)];
+ if(number){
+  const ok=waOpenDraft(number,message);
+  return ok?"Abri a conversa de "+contact+" com a mensagem preparada. Confira e toque em Enviar no WhatsApp.":"Não consegui abrir o WhatsApp.";
+ }
+ waPendingConversation={contact,message};
+ return "Não tenho esse contato associado ainda. Qual é o número de "+contact+" com código do país e DDD? Vou usar esse número para abrir a conversa; a mensagem ficará como rascunho para você revisar e enviar.";
 }
-$("#waSend")?.addEventListener("click",()=>waOpen("message"));
-$("#waCall")?.addEventListener("click",()=>waOpen("call"));
-$("#waVideo")?.addEventListener("click",()=>waOpen("video"));
-$("#waSchedule")?.addEventListener("click",()=>{
- const phone=waNumber(),message=String($("#waMessage")?.value||"").trim(),when=String($("#waWhen")?.value||""),at=new Date(when).getTime(),status=$("#waStatus");
- if(phone.length<10||phone.length>15||!message||!Number.isFinite(at)||at<=Date.now()){status.textContent="Preencha número, mensagem e uma data futura.";return}
- if(!window.JarvisAndroid||typeof window.JarvisAndroid.scheduleReminder!=="function"){status.textContent="O lembrete em segundo plano está disponível no APK Android, não nesta versão do navegador.";return}
- const title="Preparar mensagem do WhatsApp para "+phone.slice(-4);
- const result=window.JarvisAndroid.scheduleReminder(title,at+600000);
- if(result==="permission"){status.textContent="Permita notificações e tente programar novamente.";return}
- if(result==="past"||result==="error"){status.textContent="Não foi possível programar o lembrete.";return}
- const items=load("jv_wa_scheduled",[]);items.push({phone,message,at,created:Date.now()});save("jv_wa_scheduled",items);
- status.textContent=result==="exact"?"Lembrete programado para o horário escolhido. A mensagem não será enviada automaticamente.":"Lembrete aproximado programado; o Android pode atrasá-lo. A mensagem não será enviada automaticamente.";
- waRenderScheduled();
-});
-waRenderScheduled();
