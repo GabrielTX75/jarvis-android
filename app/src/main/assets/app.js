@@ -764,6 +764,7 @@ setTimeout(idle,600);
 /* WhatsApp por conversa: não existe painel separado. */
 let waPendingConversation=null;
 const waSessionAliases=Object.create(null);
+if(ANDROID&&window.JarvisAndroid?.getWhatsAppWatchContact){try{const watched=String(window.JarvisAndroid.getWhatsAppWatchContact()||"");if(watched)waMonitoringReady=!!(window.JarvisAndroid.notificationAccessEnabled&&window.JarvisAndroid.notificationAccessEnabled())}catch{}}
 function waKey(value){
  return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
   .replace(/^(minha|meu|da|do)\s+/,"").trim();
@@ -787,6 +788,14 @@ function waOpenDraft(phone,message,contactName){
   waMonitoringReady=false;
   return true;
  }catch{return false}
+}
+function waAfterDraft(message){
+ if(ANDROID){
+  return message+(waMonitoringReady
+   ?" Vou acompanhar as notificações desse contato e preparar uma sugestão quando ele responder."
+   :" Para detectar a resposta, ative o acesso às notificações do JARVIS nas configurações do Android.");
+ }
+ return message+" O acompanhamento automático de respostas ainda não está disponível no EXE.";
 }
 function waNaturalMessage(raw){
  const phrase=String(raw||"").trim().replace(/[.!?]+$/,"");
@@ -821,7 +830,7 @@ async function handleWhatsAppConversation(text){
     const pending=waPendingConversation,selected=pending.choices[choice-1];waPendingConversation=null;
     waSessionAliases[waKey(pending.contact)]=selected.number;
     const ok=waOpenDraft(selected.number,pending.message,selected.name);
-    return ok?"Encontrei "+selected.name+" nos seus contatos e abri a mensagem como rascunho. Confira e toque em Enviar.":"Não consegui abrir o WhatsApp.";
+    return ok?waAfterDraft("Encontrei "+selected.name+" nos seus contatos e abri a mensagem como rascunho. Confira e toque em Enviar."): "Não consegui abrir o WhatsApp.";
    }
   }
   const digits=input.replace(/\D/g,"");
@@ -829,7 +838,7 @@ async function handleWhatsAppConversation(text){
    const pending=waPendingConversation;waPendingConversation=null;
    waSessionAliases[waKey(pending.contact)]=digits;
    const ok=waOpenDraft(digits,pending.message,pending.contact);
-   return ok?"Abri o WhatsApp com a mensagem preparada. Confira o destinatário e toque em Enviar; não envio sem sua confirmação.":"Não consegui abrir o WhatsApp. Confira se ele está instalado.";
+   return ok?waAfterDraft("Abri o WhatsApp com a mensagem preparada. Confira o destinatário e toque em Enviar; não envio sem sua confirmação."): "Não consegui abrir o WhatsApp. Confira se ele está instalado.";
   }
   if(/^(cancelar|cancela|desistir)$/i.test(input)){waPendingConversation=null;return "Certo. Cancelei a preparação da mensagem."}
   if(!/^\+?[\d\s().-]+$/.test(input)){
@@ -839,7 +848,7 @@ async function handleWhatsAppConversation(text){
     const pending=waPendingConversation,selected=found.items[0];waPendingConversation=null;
     waSessionAliases[waKey(pending.contact)]=selected.number;
     const ok=waOpenDraft(selected.number,pending.message,selected.name);
-    return ok?"Encontrei "+selected.name+" nos seus contatos e abri a mensagem como rascunho. Confira e toque em Enviar.":"Não consegui abrir o WhatsApp.";
+    return ok?waAfterDraft("Encontrei "+selected.name+" nos seus contatos e abri a mensagem como rascunho. Confira e toque em Enviar."): "Não consegui abrir o WhatsApp.";
    }
    if(found.items.length>1){
     waPendingConversation.choices=found.items;
@@ -855,7 +864,7 @@ async function handleWhatsAppConversation(text){
  const number=waSessionAliases[waKey(contact)];
  if(number){
   const ok=waOpenDraft(number,message,contact);
-  return ok?"Abri a conversa de "+contact+" com a mensagem preparada. Confira e toque em Enviar no WhatsApp.":"Não consegui abrir o WhatsApp.";
+  return ok?waAfterDraft("Abri a conversa de "+contact+" com a mensagem preparada. Confira e toque em Enviar no WhatsApp."): "Não consegui abrir o WhatsApp.";
  }
  let found=await waSearchContacts(waLookupName(contact));
  if(!found.items.length&&waLookupName(contact)!==waKey(contact))found=await waSearchContacts(waKey(contact));
