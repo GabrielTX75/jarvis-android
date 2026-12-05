@@ -21,6 +21,7 @@ import android.webkit.WebViewClient
 import android.webkit.CookieManager
 import android.net.Uri
 import android.provider.Settings
+import android.provider.ContactsContract
 import android.os.Environment
 import java.io.File
 import java.io.ByteArrayInputStream
@@ -58,6 +59,8 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
     private var lastUtteranceId = ""
     @Volatile private var aiConfigPromptOpen = false
     @Volatile private var callbacksEnabled = true
+    @Volatile private var pendingContactQuery: String? = null
+    @Volatile private var pendingContactRequestId: String? = null
 
     private class AiRequest {
         val cancelled = AtomicBoolean(false)
@@ -72,6 +75,7 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
         private const val REQ_NOTIF = 4103
         private const val REQ_BACKGROUND_LISTEN = 4104
         private const val REQ_API_FILE = 4105
+        private const val REQ_CONTACTS = 4106
         private const val APP_HOST = "appassets.androidplatform.net"
         private const val APP_URL = "https://appassets.androidplatform.net/assets/index.html"
         private val SECRET_NAMES = setOf("busca_url", "busca_token", "ai_key", "groq_key", "gemini_key", "tavily_key", "brapi_key", "pin_hash", "picovoice_key")
@@ -216,6 +220,21 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
                 }
                 true
             } catch (_: Exception) { false }
+        }
+        @JavascriptInterface fun findWhatsAppContacts(query: String, requestId: String) {
+            val term = query.trim().take(80)
+            val id = requestId.take(80)
+            if (term.isBlank()) {
+                js("jarvisContactSearchResult", "${JSONObject.quote(id)}, \"[]\", ${JSONObject.quote("Informe o nome do contato.")}")
+                return
+            }
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                pendingContactQuery = term
+                pendingContactRequestId = id
+                runOnUiThread { requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQ_CONTACTS) }
+                return
+            }
+            searchWhatsAppContacts(term, id)
         }
         @JavascriptInterface fun openWhatsAppChat(number: String, message: String): Boolean {
             val clean = number.filter { it.isDigit() }
@@ -1216,9 +1235,50 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
     }
     override fun onEvent(eventType: Int, params: Bundle?) {}
 
+    private fun searchWhatsAppContacts(query: String, requestId: String) {
+        val result = JSONArray()
+        try {
+            val projection = arrayOf(
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+            )
+            contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                projection,
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
+                arrayOf("%${query.replace("%", "").replace("_", "")}%"),
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
+            )?.use { cursor ->
+                val nameColumn = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                val numberColumn = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                val seen = HashSet<String>()
+                while (cursor.moveToNext() && result.length() < 8) {
+                    val name = if (nameColumn >= 0) cursor.getString(nameColumn).orEmpty() else ""
+                    val number = if (numberColumn >= 0) cursor.getString(numberColumn).orEmpty() else ""
+                    val digits = number.filter { it.isDigit() }
+                    if (name.isNotBlank() && digits.length in 10..15 && seen.add(digits)) {
+                        result.put(JSONObject().put("name", name.take(100)).put("number", digits))
+                    }
+                }
+            }
+            js("jarvisContactSearchResult", "${JSONObject.quote(requestId)}, ${JSONObject.quote(result.toString())}, null")
+        } catch (_: Exception) {
+            js("jarvisContactSearchResult", "${JSONObject.quote(requestId)}, \"[]\", ${JSONObject.quote("Não foi possível consultar os contatos deste aparelho.")}")
+        }
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_BACKGROUND_LISTEN) {
+        if (requestCode == REQ_CONTACTS) {
+            val query = pendingContactQuery
+            val id = pendingContactRequestId
+            pendingContactQuery = null
+            pendingContactRequestId = null
+            if (query != null && id != null) {
+                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) searchWhatsAppContacts(query, id)
+                else js("jarvisContactSearchResult", "${JSONObject.quote(id)}, \"[]\", ${JSONObject.quote("Permissão de contatos negada. Informe o número ou autorize o acesso nas configurações do Android.")}")
+            }
+        } else if (requestCode == REQ_BACKGROUND_LISTEN) {
             val shouldStart = pendingBackgroundListen
             pendingBackgroundListen = false
             if (shouldStart) {
