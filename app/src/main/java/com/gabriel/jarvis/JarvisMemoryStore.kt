@@ -145,7 +145,7 @@ internal object JarvisMemoryStore {
                 val saved = try { secure.edit().putString(FACTS_KEY, encode(mirrored)).commit() } catch (_: Exception) { false }
                 return if (saved) mirrored else null
             }
-            return if (mirrorFile(context)?.exists() == true) null else emptyList()
+            return if (mirrorFile()?.exists() == true) null else emptyList()
         }
         val legacyEntries = decode(legacyRaw) ?: return null
         val normalized = MemoryFactsPolicy.normalizeEntries(legacyEntries)
