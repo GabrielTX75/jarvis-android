@@ -139,6 +139,7 @@ class JarvisApp:
         self.access_mode_state = tk.StringVar(value="PERFIL: " + self.access.mode.upper())
         self.reminders = ReminderManager(CONFIG_DIR / "lembretes.json")
         self.whatsapp = WhatsAppHub(CONFIG_DIR / "whatsapp_reminders.json")
+        self.whatsapp_aliases = {}  # associações temporárias desta sessão
         self.memory = LocalMemory(MEMORY_DIR / "memoria.dpapi")
         self.agent_var = tk.StringVar(value="Geral")
         self.command_router = CommandRouter()
@@ -252,7 +253,7 @@ class JarvisApp:
         for label, action in [
             ("⌂  INÍCIO", self.focus_chat), ("✧  IA", self.focus_chat),
             ("▣  PROJETOS", self.new_project), ("⬡  SEGURANÇA", self.open_security_lab),
-            ("⌘  CONTROLE", self.tools), ("WhatsApp", self.open_whatsapp_hub), ("⚙  CONFIGURAÇÕES", self.settings)
+            ("⌘  CONTROLE", self.tools), ("⚙  CONFIGURAÇÕES", self.settings)
         ]:
             self.button(nav, label, action, compact=True).pack(side="left", padx=4)
 
@@ -563,6 +564,9 @@ class JarvisApp:
             else:
                 self.add("CONFIRMAÇÃO DE VOZ", "Há um comando aguardando. Digite ou diga apenas confirmar ou cancelar.")
                 return
+        if self.try_whatsapp_conversation(prompt):
+            self.voice_resume_event.set()
+            return
         if self.try_memory_command(prompt):
             self.voice_resume_event.set()
             return
@@ -1299,6 +1303,52 @@ class JarvisApp:
             self.add("CONTROLE", label + " aberto.")
         except Exception as exc:
             messagebox.showerror("Controle", str(exc))
+
+    def try_whatsapp_conversation(self, prompt):
+        """Interpreta pedidos simples de WhatsApp dentro da conversa normal."""
+        text = str(prompt or "").strip()
+        if getattr(self, "pending_whatsapp", None):
+            digits = re.sub(r"\\D", "", text)
+            if 10 <= len(digits) <= 15:
+                pending = self.pending_whatsapp
+                self.pending_whatsapp = None
+                self.whatsapp_aliases[pending["contact"].casefold()] = digits
+                try:
+                    ok = self.whatsapp.open_message(digits, pending["message"])
+                    self.add("JARVIS", "Abri o WhatsApp com a mensagem preparada. Confira o destinatário e toque em Enviar; não envio sem sua confirmação." if ok else "O Windows não confirmou a abertura do WhatsApp.")
+                except Exception as exc:
+                    self.add("JARVIS • WHATSAPP", str(exc), True)
+                return True
+            if re.match(r"^(cancelar|cancela|desistir)$", text, re.I):
+                self.pending_whatsapp = None
+                self.add("JARVIS", "Cancelei a preparação da mensagem.")
+                return True
+            self.add("JARVIS", "Ainda preciso do número com DDI e DDD. Ou diga “cancelar”.")
+            return True
+
+        match = re.match(
+            r"^(?:jarvis[, ]*)?(?:manda|envia|enviar)\\s+(?:uma\\s+)?mensagem\\s+(?:para|pra|pro)\\s+(.+?)\\s+(?:perguntando|dizendo|falando\\s+que)\\s+(.+)$",
+            text, re.I
+        )
+        if not match:
+            return False
+        contact = re.sub(r"^(minha|meu|da|do)\\s+", "", match.group(1).strip(), flags=re.I)
+        raw_message = match.group(2).strip()
+        if re.search(r"perguntando\\s+como\\s+(?:ela|ele|você|voce)\\s+(?:está|esta|tá|ta)", raw_message, re.I):
+            message = "Oi! Como você está?"
+        else:
+            message = re.sub(r"^(perguntando|dizendo)\\s+", "", raw_message, flags=re.I).strip()
+        number = self.whatsapp_aliases.get(contact.casefold())
+        if number:
+            try:
+                ok = self.whatsapp.open_message(number, message)
+                self.add("JARVIS", "Abri a conversa com a mensagem preparada. Confira e toque em Enviar no WhatsApp." if ok else "O Windows não confirmou a abertura do WhatsApp.")
+            except Exception as exc:
+                self.add("JARVIS • WHATSAPP", str(exc), True)
+        else:
+            self.pending_whatsapp = {"contact": contact, "message": message}
+            self.add("JARVIS", f"Não tenho o número de {contact} associado nesta sessão. Informe o telefone com código do país e DDD. Vou preparar a mensagem para revisão; não enviarei automaticamente.")
+        return True
 
     def try_reminder_command(self, prompt):
         parsed = parse_reminder(prompt)
