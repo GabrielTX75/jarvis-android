@@ -8,6 +8,7 @@ import os
 import re
 import socket
 import subprocess
+import shutil
 import threading
 import time
 import urllib.error
@@ -65,8 +66,34 @@ try:
 except Exception:
     pyttsx3 = None
 
-APP_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / "Jarvis"
-CONFIG_FILE = APP_DIR / "settings.json"
+# Pasta única e visível do usuário. Os dados antigos são migrados sem apagar a origem.
+APP_DIR = Path(os.getenv("USERPROFILE", str(Path.home()))) / "Documents" / "JARVIS"
+CONFIG_DIR = APP_DIR / "configuracoes"
+MEMORY_DIR = APP_DIR / "memoria"
+HISTORY_DIR = APP_DIR / "historico"
+BACKUP_DIR = APP_DIR / "backups"
+PROJECTS_DIR = APP_DIR / "projetos"
+CONFIG_FILE = CONFIG_DIR / "settings.json"
+
+
+def prepare_jarvis_folders():
+    """Cria a estrutura organizada e copia dados antigos sem sobrescrever nada."""
+    for folder in (APP_DIR, CONFIG_DIR, MEMORY_DIR, HISTORY_DIR, BACKUP_DIR, PROJECTS_DIR):
+        folder.mkdir(parents=True, exist_ok=True)
+
+    legacy_root = Path(os.getenv("APPDATA", str(Path.home()))) / "Jarvis"
+    migrations = (
+        (legacy_root / "settings.json", CONFIG_FILE),
+        (legacy_root / "memory.json", MEMORY_DIR / "memoria.dpapi"),
+        (legacy_root / "reminders.json", CONFIG_DIR / "lembretes.json"),
+        (legacy_root / "access_audit.jsonl", HISTORY_DIR / "auditoria.jsonl"),
+    )
+    for source, destination in migrations:
+        if source.is_file() and not destination.exists():
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
+
+
 BG = "#030b15"
 PANEL = "#071827"
 CARD = "#0a2033"
@@ -104,13 +131,13 @@ class JarvisApp:
         root.geometry("1500x940")
         root.minsize(1120, 740)
         root.configure(bg=BG)
-        APP_DIR.mkdir(parents=True, exist_ok=True)
+        prepare_jarvis_folders()
         self.config = self.load_config()
         from project_workspace import ROOT as PROJECT_ROOT
-        self.access = AccessController(self.config.get("access_mode", PERSONAL), PROJECT_ROOT, APP_DIR / "access_audit.jsonl")
+        self.access = AccessController(self.config.get("access_mode", PERSONAL), PROJECT_ROOT, HISTORY_DIR / "auditoria.jsonl")
         self.access_mode_state = tk.StringVar(value="PERFIL: " + self.access.mode.upper())
-        self.reminders = ReminderManager(APP_DIR / "reminders.json")
-        self.memory = LocalMemory(APP_DIR / "memory.json")
+        self.reminders = ReminderManager(CONFIG_DIR / "lembretes.json")
+        self.memory = LocalMemory(MEMORY_DIR / "memoria.dpapi")
         self.agent_var = tk.StringVar(value="Geral")
         self.command_router = CommandRouter()
         self.command_router.register("vscode", self.try_vscode_command, priority=5)
