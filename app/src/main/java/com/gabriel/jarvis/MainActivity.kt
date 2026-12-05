@@ -71,6 +71,7 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
         private const val REQ_AUDIO = 4102
         private const val REQ_NOTIF = 4103
         private const val REQ_BACKGROUND_LISTEN = 4104
+        private const val REQ_API_FILE = 4105
         private const val APP_HOST = "appassets.androidplatform.net"
         private const val APP_URL = "https://appassets.androidplatform.net/assets/index.html"
         private val SECRET_NAMES = setOf("busca_url", "busca_token", "ai_key", "groq_key", "gemini_key", "tavily_key", "brapi_key", "pin_hash", "picovoice_key")
@@ -406,6 +407,20 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
         }
         @JavascriptInterface fun cancelSearch(requestId: String) {
             cancelAiRequest(requestId)
+        }
+
+        @JavascriptInterface fun chooseApiFile() {
+            runOnUiThread {
+                try {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "text/*"
+                    }
+                    startActivityForResult(intent, REQ_API_FILE)
+                } catch (_: Exception) {
+                    js("jarvisApiImportResult", "false, " + JSONObject.quote("Não foi possível abrir o seletor de arquivos."))
+                }
+            }
         }
 
         @JavascriptInterface fun testApi(name: String): String {
@@ -1053,6 +1068,64 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
     }
 
     private fun JSONObjectQuote(value: String): String = org.json.JSONObject.quote(value)
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_API_FILE) return
+        if (resultCode != RESULT_OK || data?.data == null) {
+            js("jarvisApiImportResult", "false, " + JSONObject.quote("Importação cancelada."))
+            return
+        }
+        try {
+            val uri = data.data!!
+            val raw = contentResolver.openInputStream(uri)?.use { input ->
+                val bytes = ByteArrayOutputStream()
+                val buffer = ByteArray(2048)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 16 * 1024) throw IOException("O arquivo é maior que 16 KB.")
+                    bytes.write(buffer, 0, count)
+                }
+                bytes.toByteArray().toString(Charsets.UTF_8)
+            } ?: throw IOException("Não foi possível ler o arquivo.")
+            val values = mutableMapOf<String, String>()
+            raw.lineSequence().forEach { line ->
+                val clean = line.trim()
+                if (clean.isEmpty() || clean.startsWith("#") || clean.startsWith(";")) return@forEach
+                val normalized = clean.removePrefix("export ").trim()
+                val split = normalized.indexOf('=')
+                if (split <= 0) return@forEach
+                val name = normalized.substring(0, split).trim()
+                var value = normalized.substring(split + 1).trim()
+                if (value.length >= 2 && ((value.first() == '"' && value.last() == '"') ||
+                    (value.first() == '\'' && value.last() == '\''))) {
+                    value = value.substring(1, value.length - 1)
+                }
+                if (value.length > 4000) throw IOException("Uma das chaves ultrapassa o limite permitido.")
+                if (name in setOf("GROQ_API_KEY", "GROQ_KEY")) values["groq_key"] = value
+                if (name in setOf("GEMINI_API_KEY", "GOOGLE_API_KEY")) values["gemini_key"] = value
+            }
+            val groq = values["groq_key"].orEmpty()
+            val gemini = values["gemini_key"].orEmpty()
+            if (groq.isBlank() && gemini.isBlank()) throw IOException("Não encontrei GROQ_API_KEY nem GEMINI_API_KEY no arquivo.")
+            val editor = secretPrefs.edit()
+            if (groq.isNotBlank()) editor.putString("groq_key", groq).putString("ai_key", groq)
+            if (gemini.isNotBlank()) editor.putString("gemini_key", gemini)
+            if (!editor.commit()) throw IOException("Não foi possível salvar as chaves no cofre criptografado.")
+            val summary = buildList {
+                if (groq.isNotBlank()) add("Groq")
+                if (gemini.isNotBlank()) add("Gemini")
+            }.joinToString(" e ")
+            js("jarvisApiImportResult", "true, " + JSONObject.quote("$summary importada(s) para o cofre criptografado."))
+        } catch (e: Exception) {
+            val message = (e.message ?: "Falha ao importar o arquivo.").filter { !Character.isISOControl(it) }.take(180)
+            js("jarvisApiImportResult", "false, " + JSONObject.quote(message))
+        }
+    }
+
     override fun onInit(status: Int) {
         ttsInitDone = true
         val engine = tts
