@@ -170,9 +170,27 @@ async function nativeToolCommand(raw){
   [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:whatsapp|whats)$/i,"whatsapp","WhatsApp"],
   [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:google maps|maps|mapas)$/i,"maps","Google Maps"],
   [/^(?:jarvis )?(?:abra|abrir|abre) (?:a )?(?:play store|loja de aplicativos)$/i,"playstore","Play Store"],
-  [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:youtube music|yt music)$/i,"youtubemusic","YouTube Music"]
+  [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:youtube music|yt music)$/i,"youtubemusic","YouTube Music"],
+  [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:pydroid|pydroid 3)$/i,"pydroid3","Pydroid 3"]
  ];
  for(const [pattern,key,label] of apps){if(pattern.test(t)){const result=await callNativeAction("openApp",key);return result.ok?label+" aberto.":result.message||"Não consegui abrir "+label+"."}}
+ const sites=[
+  [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:codepen)$/i,"https://codepen.io/pen/","CodePen"],
+  [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:replit)$/i,"https://replit.com/","Replit"],
+  [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:stackblitz)$/i,"https://stackblitz.com/","StackBlitz"],
+  [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:codesandbox)$/i,"https://codesandbox.io/","CodeSandbox"],
+  [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:google colab|colab)$/i,"https://colab.research.google.com/","Google Colab"],
+  [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:w3schools)$/i,"https://www.w3schools.com/","W3Schools"],
+  [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:github)$/i,"https://github.com/","GitHub"],
+  [/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?(?:google)$/i,"https://www.google.com/","Google"]
+ ];
+ for(const [pattern,url,label] of sites){if(pattern.test(t)){const result=await callNativeAction("openWebsite",url);return result.ok?label+" aberto no navegador.":result.message||"Não consegui abrir "+label+"."}}
+ const media=t.match(/^(?:jarvis )?(?:assista|veja|reproduza|procure um video sobre|busque um video sobre)\s+(.{2,220})$/i);
+ if(media){const url="https://www.youtube.com/results?search_query="+encodeURIComponent(media[1]);const result=await callNativeAction("openWebsite",url);return result.ok?"Abri a busca de vídeos no YouTube para "+media[1]+".":result.message||"Não consegui abrir o YouTube."}
+ const photos=t.match(/^(?:jarvis )?(?:mostre|procure|busque|pesquise) (?:fotos|imagens) (?:de|sobre)\s+(.{2,220})$/i);
+ if(photos){const url="https://www.google.com/search?tbm=isch&q="+encodeURIComponent(photos[1]);const result=await callNativeAction("openWebsite",url);return result.ok?"Abri imagens sobre "+photos[1]+".":result.message||"Não consegui abrir a pesquisa de imagens."}
+ const siteUrl=t.match(/^(?:jarvis )?(?:abra|abrir|abre) (?:o )?site (https:\/\/[^ ]{4,500})$/i);
+ if(siteUrl){const result=await callNativeAction("openWebsite",siteUrl[1]);return result.ok?"Site aberto no navegador.":result.message||"Não consegui abrir esse endereço."}
  const abrir=t.match(/^(?:jarvis )?(?:abra|abrir|abre|inicie|iniciar)\s+([^\s]+(?:\s+[^\s]+){0,2})$/i);
  if(abrir){const r=await callNativeAction("openAppByName",abrir[1].trim());return r.message||(r.ok?"Aberto.":"Não consegui abrir.")}
  const search=t.match(/^(?:jarvis )?(?:pesquise|pesquisar|pesquisa|procure|buscar|busque)(?: na internet| no google| na web)?\s+(.{2,240})$/i);
@@ -639,8 +657,8 @@ for(let i=0;i<NS;i++){const rim=Math.random()<.7,rho=rim?rn(.9,1.04):rn(.3,.9),u
  let d=radial?pos.slice():[-Math.sin(a),rn(-.3,.3),Math.cos(a)];const l=Math.hypot(d[0],d[1],d[2])||1;
  P.push({p:pos,d:[d[0]/l,d[1]/l,d[2]/l],L:rn(.02,.11)*(radial?1.7:1)*(rim?1:.7),ph:rn(0,6.28),sp:rn(.8,3.2),h:Math.random(),rim})}
 for(let i=0;i<NV;i++)V.push({a:Math.random()*6.2832,r:rn(.05,.42),sp:rn(.6,1.8),z:rn(-1,1),h:Math.random()});
-const ramp=(h,al)=>h<.14?`rgba(255,246,218,${al})`:h<.5?`rgba(255,196,84,${al})`:h<.85?`rgba(255,150,40,${al})`:`rgba(220,96,22,${al})`;
-const C={boot:"255,176,46",idle:"255,176,46",listen:"255,200,87",trans:"255,214,102",proc:"255,110,30",speak:"255,224,138",confirm:"255,243,196",err:"255,77,77"},E={boot:.2,idle:.22,listen:.5,trans:.9,proc:.7,speak:.85,confirm:.35,err:.4};
+const ramp=(h,al)=>h<.14?`rgba(238,252,255,${al})`:h<.5?`rgba(94,226,255,${al})`:h<.85?`rgba(28,174,224,${al})`:`rgba(8,92,150,${al})`;
+const C={boot:"70,220,255",idle:"70,220,255",listen:"112,235,255",trans:"170,245,255",proc:"35,170,235",speak:"210,250,255",confirm:"225,250,255",err:"255,90,110"},E={boot:.2,idle:.22,listen:.5,trans:.9,proc:.7,speak:.85,confirm:.35,err:.4};
 let t=0,en=.2,rot=0,fr=0;
 function size(){W=cv.getBoundingClientRect().width;cv.width=cv.height=W*D;x.setTransform(D,0,0,D,0,0)}
 addEventListener("resize",size);size();
