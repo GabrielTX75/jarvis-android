@@ -228,6 +228,7 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
                 getSharedPreferences("jarvis_wpp_watch", MODE_PRIVATE).edit()
                     .putString("contact_name", safeName).commit()
                 getSharedPreferences("jarvis_wpp_inbox", MODE_PRIVATE).edit().putString("items", "[]").commit()
+                getSharedPreferences("jarvis_wpp", MODE_PRIVATE).edit().putBoolean("auto", false).apply()
             } catch (_: Exception) { false }
         }
         @JavascriptInterface fun takeWhatsAppInbox(): String {
