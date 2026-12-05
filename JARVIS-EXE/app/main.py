@@ -1,5 +1,5 @@
 """JARVIS EXE entry point."""
-from dashboard import main
+from particle_ui import main
 
 if __name__ == "__main__":
     main()

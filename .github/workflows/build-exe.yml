@@ -19,7 +19,7 @@ concurrency:
 jobs:
   test-and-build:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,8 +31,13 @@ jobs:
           pip install -r JARVIS-EXE/requirements.txt
       - name: Unit tests
         run: python -m unittest discover -s JARVIS-EXE/tests -v
-      - name: Build EXE
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name JARVIS --collect-all pyttsx3 --collect-all edge_tts --collect-all pygame --hidden-import=pyttsx3.drivers.sapi5 JARVIS-EXE/app/main.py
+      - name: Build EXE with particle interface
+        run: >-
+          pyinstaller --noconfirm --clean --onefile --windowed --name JARVIS
+          --collect-all pyttsx3 --collect-all edge_tts --collect-all pygame
+          --collect-all webview --hidden-import=pyttsx3.drivers.sapi5
+          --add-data "JARVIS-EXE/app/particle_ui.html;."
+          JARVIS-EXE/app/main.py
       - name: Upload Windows EXE artifact
         uses: actions/upload-artifact@v4
         with:
@@ -59,12 +64,12 @@ jobs:
         with:
           tag_name: jarvis-exe-branch-latest
           target_commitish: ${{ github.sha }}
-          name: JARVIS EXE — branch blueprint
+          name: JARVIS EXE — interface de partículas
           body: |
-            Build de desenvolvimento do JARVIS EXE.
+            Build de desenvolvimento do JARVIS EXE com interface de esfera de partículas.
             Branch: ${{ github.ref_name }}
             Commit: ${{ github.sha }}
-            Release de prévia; não substitui a versão principal.
+            Prévia de desenvolvimento.
           files: dist/JARVIS.exe
           overwrite_files: true
           fail_on_unmatched_files: true

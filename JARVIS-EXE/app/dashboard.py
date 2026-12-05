@@ -714,51 +714,19 @@ class JarvisApp:
         self.voice_error = None
 
     def _voice_text(self, text):
+        """Send ordinary speech directly to chat; sensitive local actions keep their own guards."""
         if not self.voice_session_active or self.voice_stop_event.is_set():
             self.voice_resume_event.set()
             return
-
-        # Sensitive actions already have their own explicit confirmation flow.
-        if self.pending_voice_action is not None:
-            self.entry.delete(0, "end")
-            self.entry.insert(0, text)
-            self.send()
+        phrase = str(text or "").strip()
+        if not phrase:
             return
-
-        if self.pending_voice_transcript is not None:
-            decision, command = resolve_transcript_confirmation(
-                self.pending_voice_transcript, text
-            )
-            if decision == "confirm":
-                self.pending_voice_transcript = None
-                self.entry.delete(0, "end")
-                self.entry.insert(0, command)
-                self.add("CONFIRMAÇÃO DE VOZ", "Comando confirmado. Enviando para o JARVIS.")
-                if self.voice_state is not None:
-                    self.voice_state.set("COMANDO CONFIRMADO • PROCESSANDO")
-                self.send()
-            elif decision == "cancel":
-                self.pending_voice_transcript = None
-                self.add("CONFIRMAÇÃO DE VOZ", "Comando cancelado. Nada foi enviado.")
-                self.speak("Comando cancelado. Pode falar outro comando.")
-            else:
-                self.add(
-                    "CONFIRMAÇÃO DE VOZ",
-                    "Não reconheci confirmar ou cancelar. O comando continua aguardando; "
-                    "diga confirmar ou cancelar."
-                )
-                self.speak("Diga apenas confirmar ou cancelar.")
-            return
-
-        self.pending_voice_transcript = text
-        message = (
-            "Entendi: " + text
-            + ". Diga confirmar para enviar ou cancelar para descartar."
-        )
-        self.add("TRANSCRIÇÃO • CONFIRMAÇÃO", message)
+        self.pending_voice_transcript = None
+        self.entry.delete(0, "end")
+        self.entry.insert(0, phrase)
         if self.voice_state is not None:
-            self.voice_state.set("AGUARDANDO CONFIRMAÇÃO DO COMANDO")
-        self.speak(message)
+            self.voice_state.set("TRANSCRIÇÃO RECEBIDA • PROCESSANDO")
+        self.send()
 
     def speak(self, text):
         """Speak with a fixed Brazilian Portuguese masculine neural voice."""
