@@ -786,18 +786,43 @@ function waNaturalMessage(raw){
   return "Oi! Como você está?";
  return phrase.replace(/^perguntando\s+/i,"").replace(/^dizendo\s+/i,"");
 }
+let waContactLookupSeq=0,waContactLookupPending=null;
+window.jarvisContactSearchResult=(id,json,error)=>{
+ if(!waContactLookupPending||waContactLookupPending.id!==String(id))return;
+ const done=waContactLookupPending.resolve;waContactLookupPending=null;
+ try{done({items:JSON.parse(String(json||"[]")),error:error?String(error):null})}catch{done({items:[],error:"Não consegui interpretar os contatos retornados."})}
+};
+function waSearchContacts(query){
+ return new Promise(resolve=>{
+  if(!ANDROID||!window.JarvisAndroid?.findWhatsAppContacts){resolve({items:[],error:"A busca de contatos só está disponível no APK Android."});return}
+  if(waContactLookupPending){resolve({items:[],error:"Já existe uma busca de contatos em andamento."});return}
+  const id="wpc-"+(++waContactLookupSeq)+"-"+Date.now();
+  const timer=setTimeout(()=>{if(waContactLookupPending?.id===id)waContactLookupPending=null;resolve({items:[],error:"A busca de contatos demorou demais."})},20000);
+  waContactLookupPending={id,resolve:value=>{clearTimeout(timer);resolve(value)}};
+  try{window.JarvisAndroid.findWhatsAppContacts(query,id)}catch{clearTimeout(timer);waContactLookupPending=null;resolve({items:[],error:"Não foi possível consultar os contatos."})}
+ });
+}
 async function handleWhatsAppConversation(text){
  const input=String(text||"").trim();
  if(waPendingConversation){
+  if(Array.isArray(waPendingConversation.choices)){
+   const choice=Number(input.trim());
+   if(Number.isInteger(choice)&&choice>=1&&choice<=waPendingConversation.choices.length){
+    const pending=waPendingConversation,selected=pending.choices[choice-1];waPendingConversation=null;
+    waSessionAliases[waKey(pending.contact)]=selected.number;
+    const ok=waOpenDraft(selected.number,pending.message);
+    return ok?"Encontrei "+selected.name+" nos seus contatos e abri a mensagem como rascunho. Confira e toque em Enviar.":"Não consegui abrir o WhatsApp.";
+   }
+  }
   const digits=input.replace(/\D/g,"");
   if(digits.length>=10&&digits.length<=15){
    const pending=waPendingConversation;waPendingConversation=null;
    waSessionAliases[waKey(pending.contact)]=digits;
    const ok=waOpenDraft(digits,pending.message);
-   return ok?"Encontrei o número que você informou e abri o WhatsApp com a mensagem preparada. Confira o destinatário e toque em Enviar; eu não envio sem sua confirmação.":"Não consegui abrir o WhatsApp. Confira se ele está instalado.";
+   return ok?"Abri o WhatsApp com a mensagem preparada. Confira o destinatário e toque em Enviar; não envio sem sua confirmação.":"Não consegui abrir o WhatsApp. Confira se ele está instalado.";
   }
   if(/^(cancelar|cancela|desistir)$/i.test(input)){waPendingConversation=null;return "Certo. Cancelei a preparação da mensagem."}
-  return "Ainda preciso do número com DDI e DDD para identificar esse contato. Ou diga “cancelar”.";
+  return "Responda com o número da opção, informe o telefone com DDI e DDD ou diga “cancelar”.";
  }
  const match=input.match(/^(?:jarvis[, ]*)?(?:manda|envia|enviar)\s+(?:uma\s+)?mensagem\s+(?:para|pra|pro)\s+(.+?)\s+(?:perguntando|dizendo|falando\s+que)\s+(.+)$/i);
  if(!match)return null;
@@ -808,6 +833,16 @@ async function handleWhatsAppConversation(text){
   const ok=waOpenDraft(number,message);
   return ok?"Abri a conversa de "+contact+" com a mensagem preparada. Confira e toque em Enviar no WhatsApp.":"Não consegui abrir o WhatsApp.";
  }
+ const found=await waSearchContacts(waKey(contact));
+ if(found.items.length===1){
+  const selected=found.items[0];waSessionAliases[waKey(contact)]=selected.number;
+  const ok=waOpenDraft(selected.number,message);
+  return ok?"Encontrei "+selected.name+" nos seus contatos e abri a mensagem como rascunho. Confira o destinatário e toque em Enviar.":"Não consegui abrir o WhatsApp.";
+ }
+ if(found.items.length>1){
+  waPendingConversation={contact,message,choices:found.items};
+  return "Encontrei mais de um contato parecido. Qual é o correto? "+found.items.map((x,i)=>(i+1)+": "+x.name).join("; ")+". Responda apenas com o número da opção.";
+ }
  waPendingConversation={contact,message};
- return "Não tenho esse contato associado ainda. Qual é o número de "+contact+" com código do país e DDD? Vou usar esse número para abrir a conversa; a mensagem ficará como rascunho para você revisar e enviar.";
+ return (found.error?found.error+" ":"Não encontrei esse nome nos contatos. ")+ "Se o contato estiver salvo com outro nome, diga como ele aparece ou informe o telefone com DDI e DDD. Não consigo pesquisar o histórico completo das conversas do WhatsApp.";
 }
