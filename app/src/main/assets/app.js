@@ -730,8 +730,8 @@ $("#cx").onclick=()=>{if(cctl)cctl.abort()};
 function mode(k){document.body.classList.toggle("code",k);$("#tc").classList.toggle("on",!k);$("#tk").classList.toggle("on",k);if(k){S.paused=true;stopRec();interrupt()}else{S.paused=false;if(S.active)listen()}}
 $("#tc").onclick=()=>mode(false);$("#tk").onclick=()=>mode(true);
 document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{mode(false);const i=$("#txt");i.value=b.dataset.t;i.focus()});
-$("#gb").onclick=()=>$("#set").classList.toggle("open");$("#sx2").onclick=()=>$("#set").classList.remove("open");
-addEventListener("keydown",e=>{const t=(document.activeElement||{}).tagName;if(e.key==="Escape"){interrupt();$("#set").classList.remove("open")}else if(e.key==="/"&&t!=="INPUT"&&t!=="TEXTAREA"){e.preventDefault();mode(false);$("#txt").focus()}else if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&document.body.classList.contains("code"))$("#cr").click()});
+function setMenu(open){$("#set").classList.toggle("open",!!open);$("#gb").setAttribute("aria-expanded",String(!!open))}$("#gb").onclick=()=>setMenu(!$("#set").classList.contains("open"));$("#sx2").onclick=()=>setMenu(false);
+addEventListener("keydown",e=>{const t=(document.activeElement||{}).tagName;if(e.key==="Escape"){interrupt();setMenu(false)}else if(e.key==="/"&&t!=="INPUT"&&t!=="TEXTAREA"){e.preventDefault();mode(false);$("#txt").focus()}else if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&document.body.classList.contains("code"))$("#cr").click()});
 setInterval(()=>{const n=new Date();$("#clk").textContent=n.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"short"})+" · "+n.toLocaleTimeString("pt-BR");$("#p1").classList.toggle("on",recOn);$("#p2").classList.toggle("on",S.speaking);$("#p3").classList.toggle("on",S.busy&&!S.speaking)},500);
 let CR=load("jv_cr",null),CDB=null;
 function showCr(){$("#crv").textContent=CR?(CR.nome||"")+(CR.papel?" — "+CR.papel:"")+(CR.sobre?"\n"+CR.sobre:""):"Nenhum registro ainda.";if(CR){$("#crn").value=CR.nome||"";$("#cro").value=CR.sobre||""}}
