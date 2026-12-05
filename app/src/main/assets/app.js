@@ -816,7 +816,7 @@ function waSearchContacts(query){
   if(!ANDROID||!window.JarvisAndroid?.findWhatsAppContacts){resolve({items:[],error:"A busca de contatos só está disponível no APK Android."});return}
   if(waContactLookupPending){resolve({items:[],error:"Já existe uma busca de contatos em andamento."});return}
   const id="wpc-"+(++waContactLookupSeq)+"-"+Date.now();
-  const timer=setTimeout(()=>{if(waContactLookupPending?.id===id)waContactLookupPending=null;resolve({items:[],error:"A busca de contatos demorou demais."})},20000);
+  const timer=setTimeout(()=>{if(waContactLookupPending?.id===id)waContactLookupPending=null;resolve({items:[],error:"A busca de contatos demorou demais."})},60000);
   waContactLookupPending={id,resolve:value=>{clearTimeout(timer);resolve(value)}};
   try{window.JarvisAndroid.findWhatsAppContacts(query,id)}catch{clearTimeout(timer);waContactLookupPending=null;resolve({items:[],error:"Não foi possível consultar os contatos."})}
  });
@@ -871,7 +871,7 @@ async function handleWhatsAppConversation(text){
  if(found.items.length===1){
   const selected=found.items[0];waSessionAliases[waKey(contact)]=selected.number;
   const ok=waOpenDraft(selected.number,message,selected.name);
-  return ok?"Encontrei "+selected.name+" nos seus contatos e abri a mensagem como rascunho. Confira o destinatário e toque em Enviar.":"Não consegui abrir o WhatsApp.";
+  return ok?waAfterDraft("Encontrei "+selected.name+" nos seus contatos e abri a mensagem como rascunho. Confira o destinatário e toque em Enviar."): "Não consegui abrir o WhatsApp.";
  }
  if(found.items.length>1){
   waPendingConversation={contact,message,choices:found.items};
