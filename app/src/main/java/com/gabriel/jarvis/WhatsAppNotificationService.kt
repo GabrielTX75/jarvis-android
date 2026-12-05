@@ -55,7 +55,6 @@ class WhatsAppNotificationService : NotificationListenerService() {
         val n = sbn.notification ?: return
         if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         val cfg = getSharedPreferences("jarvis_wpp", Context.MODE_PRIVATE)
-        if (!cfg.getBoolean("auto", false)) return
         val extras = n.extras ?: return
         val isGroup = Build.VERSION.SDK_INT >= 28 && extras.getBoolean("android.isGroupConversation", false)
         val titulo = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
@@ -72,6 +71,26 @@ class WhatsAppNotificationService : NotificationListenerService() {
         }
         if (titulo.isEmpty() || texto.isEmpty()) return
         if (remetente.equals("Você", true) || remetente.equals("You", true)) return
+
+        // Captura apenas prévias de notificações do contato escolhido pelo usuário.
+        // Não lê o histórico do WhatsApp e não envia respostas neste fluxo.
+        val watchName = getSharedPreferences("jarvis_wpp_watch", Context.MODE_PRIVATE)
+            .getString("contact_name", "").orEmpty()
+        if (!isGroup && watchName.isNotBlank() && titulo.equals(watchName, ignoreCase = true)) {
+            try {
+                val inboxPrefs = getSharedPreferences("jarvis_wpp_inbox", Context.MODE_PRIVATE)
+                val inbox = JSONArray(inboxPrefs.getString("items", "[]") ?: "[]")
+                inbox.put(JSONObject()
+                    .put("sender", titulo.take(100))
+                    .put("text", texto.take(1200))
+                    .put("posted", sbn.postTime))
+                while (inbox.length() > 10) inbox.remove(0)
+                inboxPrefs.edit().putString("items", inbox.toString()).apply()
+            } catch (_: Exception) {}
+        }
+
+        // O modo de resposta automática legado continua separado e só roda se foi ativado.
+        if (!cfg.getBoolean("auto", false)) return
         val agora = System.currentTimeMillis()
         if (agora - (recentes[titulo] ?: 0L) < 120_000L) return
         recentes[titulo] = agora
