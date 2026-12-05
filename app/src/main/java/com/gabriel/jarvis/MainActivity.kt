@@ -599,6 +599,23 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
                 }
             }
         }
+
+        @JavascriptInterface fun openWebsite(address: String, requestId: String) {
+            val raw = address.trim().take(2048)
+            runOnUiThread {
+                try {
+                    val uri = Uri.parse(raw)
+                    if (uri.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null) {
+                        actionResult(requestId, false, "Endereço recusado. Só abro sites HTTPS válidos.")
+                        return@runOnUiThread
+                    }
+                    startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    actionResult(requestId, true, "Site encaminhado ao navegador do aparelho.")
+                } catch (_: Exception) {
+                    actionResult(requestId, false, "Não encontrei um navegador disponível para abrir esse site.")
+                }
+            }
+        }
     }
 
     private fun configureWppAndAiEndpoint(auto: Boolean, nome: String, endpoint: String, model: String) {
