@@ -163,7 +163,13 @@ function callNativeAction(method,value,timeoutMs=8000){
 }
 async function nativeToolCommand(raw){
  const t=String(raw||"").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.!?]/g," ").replace(/\s+/g," ").trim();
- if(/^(?:jarvis )?(?:abra|abrir|abre) (?:as )?configuracoes$/.test(t)){ $("#gb").click(); return "Configurações abertas."; }
+ if(/^(?:jarvis )?(?:abra|abrir|abre) (?:as )?configuracoes$/.test(t)){ $("#set").classList.add("open"); return "Configurações abertas."; }
+ if(/^(?:jarvis )?(?:configurar|configure|adicionar|adiciona|abrir|abra) (?:a )?(?:api|apis|chave|chaves|cofre)(?: do jarvis)?$/.test(t)||/^(?:jarvis )?(?:quero|preciso) configurar (?:a )?(?:api|apis)$/.test(t)){
+  $("#set").classList.add("open");
+  const vault=$("#cofreBox");
+  if(vault)setTimeout(()=>vault.scrollIntoView({behavior:"smooth",block:"center"}),180);
+  return "Abri as configurações. Entre no cofre de APIs para cadastrar sua chave.";
+ }
  if(/^(?:jarvis )?(?:abra|ativar|ative) (?:o )?modo codigo$/.test(t)){ $("#tk").click(); return "Modo código aberto."; }
  if(/^(?:jarvis )?(?:volte|voltar|abra|ativar) (?:para )?(?:a )?conversa$/.test(t)){ $("#tc").click(); return "Modo conversa ativado."; }
  const apps=[
