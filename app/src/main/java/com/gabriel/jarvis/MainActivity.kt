@@ -561,7 +561,8 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
                 "whatsapp" to "com.whatsapp",
                 "maps" to "com.google.android.apps.maps",
                 "playstore" to "com.android.vending",
-                "youtubemusic" to "com.google.android.apps.youtube.music"
+                "youtubemusic" to "com.google.android.apps.youtube.music",
+                "pydroid3" to "ru.iiec.pydroid3"
             )
             val packageName = packages[key.lowercase(Locale.ROOT)]
             runOnUiThread {
