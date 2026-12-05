@@ -19,6 +19,7 @@ from tkinter import ttk, messagebox, simpledialog, filedialog
 from pathlib import Path
 from datetime import datetime, timedelta
 from reminders import ReminderManager, parse_reminder
+from whatsapp_hub import WhatsAppHub
 from core import CommandRouter, ModuleRegistry, ModuleStatus
 from urllib.parse import quote_plus, quote
 from api_services import ApiServiceError, brapi_quote, chat_with_fallback, gemini_chat, groq_chat, tavily_search
@@ -137,6 +138,7 @@ class JarvisApp:
         self.access = AccessController(self.config.get("access_mode", PERSONAL), PROJECT_ROOT, HISTORY_DIR / "auditoria.jsonl")
         self.access_mode_state = tk.StringVar(value="PERFIL: " + self.access.mode.upper())
         self.reminders = ReminderManager(CONFIG_DIR / "lembretes.json")
+        self.whatsapp = WhatsAppHub(CONFIG_DIR / "whatsapp_reminders.json")
         self.memory = LocalMemory(MEMORY_DIR / "memoria.dpapi")
         self.agent_var = tk.StringVar(value="Geral")
         self.command_router = CommandRouter()
@@ -250,7 +252,7 @@ class JarvisApp:
         for label, action in [
             ("⌂  INÍCIO", self.focus_chat), ("✧  IA", self.focus_chat),
             ("▣  PROJETOS", self.new_project), ("⬡  SEGURANÇA", self.open_security_lab),
-            ("⌘  CONTROLE", self.tools), ("⚙  CONFIGURAÇÕES", self.settings)
+            ("⌘  CONTROLE", self.tools), ("WhatsApp", self.open_whatsapp_hub), ("⚙  CONFIGURAÇÕES", self.settings)
         ]:
             self.button(nav, label, action, compact=True).pack(side="left", padx=4)
 
@@ -1335,6 +1337,125 @@ class JarvisApp:
                     pass
             self.root.after(0, lambda b=body: messagebox.showinfo("Lembrete do JARVIS", b))
             self.add("LEMBRETE", body)
+
+    def open_whatsapp_hub(self):
+        win = tk.Toplevel(self.root)
+        win.title("Central de Comunicação — WhatsApp")
+        win.configure(bg=PANEL)
+        win.geometry("700x680")
+        win.transient(self.root)
+
+        tk.Label(win, text="CENTRAL DE COMUNICAÇÃO", bg=PANEL, fg=CYAN,
+                 font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=16, pady=(14, 4))
+        tk.Label(win, text="O JARVIS abre o WhatsApp com a mensagem preparada. Você revisa e toca em Enviar. "
+                           "Chamadas são abertas na conversa; você inicia a ligação dentro do WhatsApp.",
+                 bg=PANEL, fg=MUTED, wraplength=650, justify="left").pack(anchor="w", padx=16, pady=(0, 12))
+
+        form = tk.Frame(win, bg=PANEL)
+        form.pack(fill="x", padx=16)
+        tk.Label(form, text="Telefone com DDI + DDD", bg=PANEL, fg=TEXT).grid(row=0, column=0, sticky="w")
+        phone = tk.Entry(form, bg="#09243a", fg=TEXT, insertbackground=TEXT, relief="flat")
+        phone.grid(row=1, column=0, sticky="ew", ipady=7, pady=(3, 10))
+        tk.Label(form, text="Mensagem", bg=PANEL, fg=TEXT).grid(row=2, column=0, sticky="w")
+        message = tk.Text(form, height=5, bg="#09243a", fg=TEXT, insertbackground=TEXT,
+                          relief="flat", wrap="word")
+        message.grid(row=3, column=0, sticky="ew", pady=(3, 10))
+        form.grid_columnconfigure(0, weight=1)
+        status = tk.StringVar(value="Informe o telefone com código do país.")
+        tk.Label(win, textvariable=status, bg=PANEL, fg=MUTED, wraplength=650,
+                 justify="left").pack(anchor="w", padx=16, pady=6)
+
+        def get_values():
+            return phone.get().strip(), message.get("1.0", "end").strip()
+
+        def open_message():
+            number, text = get_values()
+            try:
+                if not text:
+                    raise ValueError("Escreva a mensagem primeiro.")
+                if not messagebox.askyesno("Confirmar abertura", f"Abrir o WhatsApp para {number} com a mensagem preparada?"):
+                    return
+                if self.whatsapp.open_message(number, text):
+                    status.set("WhatsApp aberto. Revise a mensagem e confirme o envio dentro do aplicativo.")
+                else:
+                    status.set("O Windows não confirmou a abertura do WhatsApp.")
+            except Exception as exc:
+                status.set(str(exc))
+
+        def open_call(video=False):
+            number, _ = get_values()
+            try:
+                if not messagebox.askyesno("Confirmar chamada", f"Abrir a conversa de {number}? Você iniciará a chamada no WhatsApp."):
+                    return
+                if self.whatsapp.open_call(number, video):
+                    status.set("Conversa aberta. Inicie a chamada de voz ou vídeo no WhatsApp.")
+                else:
+                    status.set("O Windows não confirmou a abertura do WhatsApp.")
+            except Exception as exc:
+                status.set(str(exc))
+
+        actions = tk.Frame(win, bg=PANEL)
+        actions.pack(fill="x", padx=16, pady=4)
+        self.button(actions, "Abrir mensagem", open_message, accent=True).pack(side="left", padx=(0, 6))
+        self.button(actions, "Chamada de voz", lambda: open_call(False)).pack(side="left", padx=6)
+        self.button(actions, "Chamada de vídeo", lambda: open_call(True)).pack(side="left", padx=6)
+
+        tk.Label(win, text="PROGRAMAR LEMBRETE DE MENSAGEM", bg=PANEL, fg=CYAN,
+                 font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=16, pady=(18, 4))
+        when_entry = tk.Entry(win, bg="#09243a", fg=TEXT, insertbackground=TEXT, relief="flat")
+        when_entry.insert(0, (datetime.now() + timedelta(hours=1)).strftime("%d/%m/%Y %H:%M"))
+        when_entry.pack(fill="x", padx=16, ipady=7)
+        tk.Label(win, text="Formato: DD/MM/AAAA HH:MM. O JARVIS avisa 10 minutos antes; não envia sozinho.",
+                 bg=PANEL, fg=MUTED).pack(anchor="w", padx=16, pady=4)
+
+        def schedule():
+            number, text = get_values()
+            try:
+                when = datetime.strptime(when_entry.get().strip(), "%d/%m/%Y %H:%M")
+                if when <= datetime.now():
+                    raise ValueError("Escolha um horário futuro.")
+                if not text:
+                    raise ValueError("Escreva a mensagem que será lembrada.")
+                if not messagebox.askyesno("Confirmar lembrete",
+                    f"Programar lembrete para {when.strftime('%d/%m/%Y às %H:%M')}? A mensagem não será enviada automaticamente."):
+                    return
+                aware = when.replace(tzinfo=datetime.now().astimezone().tzinfo)
+                self.whatsapp.schedule_reminder(number, text, aware)
+                self.reminders.add("Preparar mensagem no WhatsApp para " + number[-4:], when)
+                status.set("Lembrete salvo. O JARVIS precisa permanecer aberto no Windows para avisar.")
+                refresh_list()
+            except Exception as exc:
+                status.set(str(exc))
+
+        self.button(win, "Programar lembrete", schedule, accent=True).pack(anchor="w", padx=16, pady=8)
+        tk.Label(win, text="MENSAGENS PROGRAMADAS", bg=PANEL, fg=CYAN,
+                 font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=16, pady=(12, 4))
+        listbox = tk.Listbox(win, bg="#061625", fg=TEXT, relief="flat", height=8,
+                             selectbackground="#075d85")
+        listbox.pack(fill="both", expand=True, padx=16, pady=(0, 8))
+
+        def refresh_list():
+            listbox.delete(0, "end")
+            for item in self.whatsapp.pending():
+                listbox.insert("end", f'{item.get("when", "")} · {item.get("phone", "")} · {item.get("message", "")[:70]}')
+
+        def open_selected():
+            selected = listbox.curselection()
+            items = self.whatsapp.pending()
+            if not selected or selected[0] >= len(items):
+                status.set("Selecione um lembrete.")
+                return
+            item = items[selected[0]]
+            if messagebox.askyesno("Abrir mensagem", "Abrir a conversa com a mensagem preparada? Você ainda precisará confirmar o envio."):
+                try:
+                    ok = self.whatsapp.open_scheduled(item["id"])
+                    status.set("Conversa aberta para revisão." if ok else "Não foi possível abrir o WhatsApp.")
+                    refresh_list()
+                except Exception as exc:
+                    status.set(str(exc))
+
+        self.button(win, "Abrir selecionada para revisão", open_selected).pack(anchor="w", padx=16, pady=(0, 14))
+        refresh_list()
 
     def open_reminders(self):
         win = tk.Toplevel(self.root)
