@@ -2,10 +2,19 @@ package com.gabriel.jarvis
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Environment
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Memória factual local do Android.
@@ -17,12 +26,16 @@ internal object JarvisMemoryStore {
     private const val SECURE_PREFERENCES = "jarvis_memoria_secure"
     private const val FACTS_KEY = "fatos"
     private const val UI_MIGRATION_KEY = "ui_memory_migrated"
+    private const val MIRROR_KEY_ALIAS = "jarvis_memory_folder_key_v1"
+    private val MIRROR_HEADER = byteArrayOf(0x4a, 0x56, 0x4d, 0x31)
 
     @Synchronized
     fun entries(context: Context): List<MemoryFactEntry> {
         val app = context.applicationContext
         val secure = encryptedPreferences(app) ?: return readLegacyEntries(app)
-        return readOrMigrate(app, secure) ?: readLegacyEntries(app)
+        val loaded = readOrMigrate(app, secure) ?: return readLegacyEntries(app)
+        mirrorToFolder(app, loaded)
+        return loaded
     }
 
     @Synchronized
@@ -35,7 +48,9 @@ internal object JarvisMemoryStore {
         val secure = encryptedPreferences(app) ?: return false
         val current = readOrMigrate(app, secure) ?: return false
         val updated = MemoryFactsPolicy.normalizeEntries(current + MemoryFactEntry(clean, System.currentTimeMillis()))
-        return write(secure, updated)
+        val saved = write(secure, updated)
+        if (saved) mirrorToFolder(app, updated)
+        return saved
     }
 
     @Synchronized
@@ -47,7 +62,9 @@ internal object JarvisMemoryStore {
         val current = readOrMigrate(app, secure) ?: return false
         val updated = current.filterNot { it.text.equals(target, ignoreCase = true) }
         if (updated.size == current.size) return false
-        return write(secure, updated)
+        val saved = write(secure, updated)
+        if (saved) mirrorToFolder(app, updated)
+        return saved
     }
 
     @Synchronized
@@ -58,14 +75,12 @@ internal object JarvisMemoryStore {
         val migrated = try { secure.getBoolean(UI_MIGRATION_KEY, false) } catch (_: Exception) { return false }
         if (migrated) return true
         val updated = MemoryFactsPolicy.normalizeEntries(current + legacyEntries)
-        return try {
-            secure.edit()
-                .putString(FACTS_KEY, encode(updated))
-                .putBoolean(UI_MIGRATION_KEY, true)
-                .commit()
-        } catch (_: Exception) {
-            false
-        }
+        val saved = try {
+            secure.edit().putString(FACTS_KEY, encode(updated))
+                .putBoolean(UI_MIGRATION_KEY, true).commit()
+        } catch (_: Exception) { false }
+        if (saved) mirrorToFolder(app, updated)
+        return saved
     }
 
     /** Substituição usada somente após confirmação nativa do usuário ao restaurar um backup. */
@@ -75,14 +90,12 @@ internal object JarvisMemoryStore {
         val secure = encryptedPreferences(app) ?: return false
         if (readOrMigrate(app, secure) == null) return false
         val updated = MemoryFactsPolicy.normalizeEntries(entries)
-        return try {
-            secure.edit()
-                .putString(FACTS_KEY, encode(updated))
-                .putBoolean(UI_MIGRATION_KEY, true)
-                .commit()
-        } catch (_: Exception) {
-            false
-        }
+        val saved = try {
+            secure.edit().putString(FACTS_KEY, encode(updated))
+                .putBoolean(UI_MIGRATION_KEY, true).commit()
+        } catch (_: Exception) { false }
+        if (saved) mirrorToFolder(app, updated)
+        return saved
     }
 
     @Synchronized
@@ -96,11 +109,11 @@ internal object JarvisMemoryStore {
             false
         }
         if (!legacyCleared) return false
-        return try {
+        val saved = try {
             secure.edit().remove(FACTS_KEY).putBoolean(UI_MIGRATION_KEY, true).commit()
-        } catch (_: Exception) {
-            false
-        }
+        } catch (_: Exception) { false }
+        if (saved) try { mirrorFile(app)?.delete() } catch (_: Exception) {}
+        return saved
     }
 
     private fun readOrMigrate(context: Context, secure: SharedPreferences): List<MemoryFactEntry>? {
@@ -125,7 +138,15 @@ internal object JarvisMemoryStore {
         }
 
         val legacy = context.getSharedPreferences(LEGACY_PREFERENCES, Context.MODE_PRIVATE)
-        val legacyRaw = try { legacy.getString(FACTS_KEY, null) } catch (_: Exception) { return null } ?: return emptyList()
+        val legacyRaw = try { legacy.getString(FACTS_KEY, null) } catch (_: Exception) { return null }
+        if (legacyRaw == null) {
+            val mirrored = readFolderMirror(context)
+            if (mirrored != null) {
+                val saved = try { secure.edit().putString(FACTS_KEY, encode(mirrored)).commit() } catch (_: Exception) { false }
+                return if (saved) mirrored else null
+            }
+            return if (mirrorFile(context)?.exists() == true) null else emptyList()
+        }
         val legacyEntries = decode(legacyRaw) ?: return null
         val normalized = MemoryFactsPolicy.normalizeEntries(legacyEntries)
         val saved = try { secure.edit().putString(FACTS_KEY, encode(normalized)).commit() } catch (_: Exception) { false }
@@ -136,6 +157,58 @@ internal object JarvisMemoryStore {
         }
         return normalized
     }
+
+
+    private fun memoryRoot(): File? {
+        if (!Organizador.temAcesso()) return null
+        return File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "JARVIS")
+    }
+
+    private fun mirrorFile(): File? = memoryRoot()?.let { File(File(it, "memoria"), "memorias.jvmem") }
+
+    private fun mirrorToFolder(context: Context, entries: List<MemoryFactEntry>) {
+        try {
+            val root = memoryRoot() ?: return
+            listOf("memoria", "perfil", "pessoas", "projetos", "configuracoes", "historico", "backups")
+                .forEach { File(root, it).mkdirs() }
+            val destination = File(File(root, "memoria"), "memorias.jvmem")
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, mirrorKey() ?: return)
+            val encrypted = cipher.doFinal(encode(entries).toByteArray(Charsets.UTF_8))
+            val payload = MIRROR_HEADER + cipher.iv + encrypted
+            val temporary = File(destination.parentFile, destination.name + ".tmp")
+            temporary.writeBytes(payload)
+            if (!temporary.renameTo(destination)) {
+                destination.writeBytes(payload)
+                temporary.delete()
+            }
+        } catch (_: Exception) {
+            // A memória privada criptografada continua sendo a fonte principal.
+        }
+    }
+
+    private fun readFolderMirror(context: Context): List<MemoryFactEntry>? = try {
+        val file = mirrorFile() ?: return null
+        if (!file.isFile) return null
+        val raw = file.readBytes()
+        if (raw.size <= 32 || !raw.copyOfRange(0, 4).contentEquals(MIRROR_HEADER)) return null
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, mirrorKey() ?: return null, GCMParameterSpec(128, raw.copyOfRange(4, 16)))
+        decode(String(cipher.doFinal(raw.copyOfRange(16, raw.size)), Charsets.UTF_8))
+    } catch (_: Exception) { null }
+
+    private fun mirrorKey(): SecretKey? = try {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(MIRROR_KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(
+            MIRROR_KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true).build())
+        generator.generateKey()
+    } catch (_: Exception) { null }
 
     private fun readLegacyEntries(context: Context): List<MemoryFactEntry> {
         val raw = try {
