@@ -822,7 +822,20 @@ async function handleWhatsAppConversation(text){
    return ok?"Abri o WhatsApp com a mensagem preparada. Confira o destinatário e toque em Enviar; não envio sem sua confirmação.":"Não consegui abrir o WhatsApp. Confira se ele está instalado.";
   }
   if(/^(cancelar|cancela|desistir)$/i.test(input)){waPendingConversation=null;return "Certo. Cancelei a preparação da mensagem."}
-  return "Responda com o número da opção, informe o telefone com DDI e DDD ou diga “cancelar”.";
+  if(!/^\+?[\d\s().-]+$/.test(input)){
+   const found=await waSearchContacts(waKey(input));
+   if(found.items.length===1){
+    const pending=waPendingConversation,selected=found.items[0];waPendingConversation=null;
+    waSessionAliases[waKey(pending.contact)]=selected.number;
+    const ok=waOpenDraft(selected.number,pending.message);
+    return ok?"Encontrei "+selected.name+" nos seus contatos e abri a mensagem como rascunho. Confira e toque em Enviar.":"Não consegui abrir o WhatsApp.";
+   }
+   if(found.items.length>1){
+    waPendingConversation.choices=found.items;
+    return "Encontrei mais de uma opção para esse nome: "+found.items.map((x,i)=>(i+1)+": "+x.name).join("; ")+". Responda com o número da opção.";
+   }
+  }
+  return "Não localizei esse nome. Informe o telefone com DDI e DDD ou diga “cancelar”.";
  }
  const match=input.match(/^(?:jarvis[, ]*)?(?:manda|envia|enviar)\s+(?:uma\s+)?mensagem\s+(?:para|pra|pro)\s+(.+?)\s+(?:perguntando|dizendo|falando\s+que)\s+(.+)$/i);
  if(!match)return null;
