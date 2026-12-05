@@ -1308,7 +1308,7 @@ class JarvisApp:
         """Interpreta pedidos simples de WhatsApp dentro da conversa normal."""
         text = str(prompt or "").strip()
         if getattr(self, "pending_whatsapp", None):
-            digits = re.sub(r"\\D", "", text)
+            digits = re.sub(r"\D", "", text)
             if 10 <= len(digits) <= 15:
                 pending = self.pending_whatsapp
                 self.pending_whatsapp = None
@@ -1332,12 +1332,12 @@ class JarvisApp:
         )
         if not match:
             return False
-        contact = re.sub(r"^(minha|meu|da|do)\\s+", "", match.group(1).strip(), flags=re.I)
+        contact = re.sub(r"^(minha|meu|da|do)\s+", "", match.group(1).strip(), flags=re.I)
         raw_message = match.group(2).strip()
-        if re.search(r"perguntando\\s+como\\s+(?:ela|ele|você|voce)\\s+(?:está|esta|tá|ta)", raw_message, re.I):
+        if re.search(r"perguntando\s+como\\s+(?:ela|ele|você|voce)\\s+(?:está|esta|tá|ta)", raw_message, re.I):
             message = "Oi! Como você está?"
         else:
-            message = re.sub(r"^(perguntando|dizendo)\\s+", "", raw_message, flags=re.I).strip()
+            message = re.sub(r"^(perguntando|dizendo)\s+", "", raw_message, flags=re.I).strip()
         number = self.whatsapp_aliases.get(contact.casefold())
         if number:
             try:
