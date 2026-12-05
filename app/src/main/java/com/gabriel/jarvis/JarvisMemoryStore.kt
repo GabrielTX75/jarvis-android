@@ -112,7 +112,7 @@ internal object JarvisMemoryStore {
         val saved = try {
             secure.edit().remove(FACTS_KEY).putBoolean(UI_MIGRATION_KEY, true).commit()
         } catch (_: Exception) { false }
-        if (saved) try { mirrorFile(app)?.delete() } catch (_: Exception) {}
+        if (saved) try { mirrorFile()?.delete() } catch (_: Exception) {}
         return saved
     }
 
