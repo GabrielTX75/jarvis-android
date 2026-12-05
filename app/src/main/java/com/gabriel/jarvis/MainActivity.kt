@@ -221,6 +221,21 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
                 true
             } catch (_: Exception) { false }
         }
+        @JavascriptInterface fun setWhatsAppWatchContact(name: String): Boolean {
+            val safeName = name.trim().take(100)
+            if (safeName.isBlank()) return false
+            return try {
+                getSharedPreferences("jarvis_wpp_watch", MODE_PRIVATE).edit()
+                    .putString("contact_name", safeName).commit()
+                getSharedPreferences("jarvis_wpp_inbox", MODE_PRIVATE).edit().putString("items", "[]").commit()
+            } catch (_: Exception) { false }
+        }
+        @JavascriptInterface fun takeWhatsAppInbox(): String {
+            val prefs = getSharedPreferences("jarvis_wpp_inbox", MODE_PRIVATE)
+            val value = prefs.getString("items", "[]") ?: "[]"
+            prefs.edit().putString("items", "[]").apply()
+            return value.take(24 * 1024)
+        }
         @JavascriptInterface fun findWhatsAppContacts(query: String, requestId: String) {
             val term = query.trim().take(80)
             val id = requestId.take(80)
