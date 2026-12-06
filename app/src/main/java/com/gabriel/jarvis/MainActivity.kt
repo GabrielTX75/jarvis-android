@@ -951,8 +951,10 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
                 totalChars += content.length
                 if (totalChars > 300_000) throw IllegalArgumentException("O contexto ultrapassou o limite permitido.")
             }
+            // Os dois provedores usam a camada compatível com Chat Completions.
+            // O limite de saída fica a cargo do provedor para evitar parâmetros incompatíveis.
             val body = JSONObject().put("model", model).put("messages", messages)
-                .put("max_completion_tokens", 8192).put("stream", false)
+                .put("stream", false)
             val bodyBytes = body.toString().toByteArray(Charsets.UTF_8)
             if (bodyBytes.size > 1_000_000) throw IllegalArgumentException("A solicitação ultrapassou o limite de tamanho.")
 
@@ -967,11 +969,23 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             connection.setRequestProperty("Accept", "application/json")
+            val providerHost = Uri.parse(validatedEndpoint.normalized).host.orEmpty()
             val apiKey = try {
-                val primary = secretPrefs.getString("ai_key", "") ?: ""
-                if (primary.isNotBlank()) primary else secretPrefs.getString("groq_key", "") ?: ""
+                when (providerHost) {
+                    "generativelanguage.googleapis.com" ->
+                        secretPrefs.getString("gemini_key", "") ?: ""
+                    "api.groq.com" -> {
+                        val groq = secretPrefs.getString("groq_key", "") ?: ""
+                        if (groq.isNotBlank()) groq else secretPrefs.getString("ai_key", "") ?: ""
+                    }
+                    else -> secretPrefs.getString("ai_key", "") ?: ""
+                }
             } catch (_: Exception) { "" }
-            if (apiKey.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer " + apiKey)
+            if (apiKey.isBlank()) {
+                val providerName = if (providerHost == "generativelanguage.googleapis.com") "Gemini" else "Groq"
+                throw IllegalArgumentException("Cadastre a chave de API do " + providerName + " no cofre do JARVIS.")
+            }
+            connection.setRequestProperty("Authorization", "Bearer " + apiKey)
             connection.outputStream.use { it.write(bodyBytes) }
             if (pending.cancelled.get()) return
             val status = connection.responseCode
