@@ -54,3 +54,8 @@ Saída: `app/build/outputs/apk/debug/app-debug.apk`.
 - Voz em segundo plano, chamadas e controle total de outros aplicativos não são garantidos pelo Android.
 - WhatsApp continua limitado às integrações explicitamente permitidas pelo Android e pelo próprio WhatsApp.
 - Nenhum APK é considerado validado em aparelho real até passar por testes em um dispositivo Android.
+
+
+## Estado da compilação
+
+A automação instala explicitamente Android Platform 35, Build Tools 35.0.0 e Gradle 8.9 antes de gerar o APK Debug.
