@@ -1,39 +1,41 @@
-# JARVIS Android — cliente OpenJarvis
+# JARVIS Android — IA direta pelo celular
 
-Este repositório passa a priorizar **somente o APK Android**. O aplicativo é o cliente móvel; o processamento principal de IA é feito por um servidor OpenJarvis online.
+Este ramo prioriza o **APK Android**, sem servidor próprio e sem executar modelos de IA no telefone. O aplicativo se conecta diretamente aos provedores oficiais Groq ou Gemini pela internet.
 
 ## Arquitetura
 
 - **Android:** Kotlin + WebView segura, interface escura com núcleo de partículas, voz pt-BR, síntese de voz, histórico e memória local.
-- **Cérebro:** OpenJarvis executado em um servidor remoto com um mecanismo de inferência configurado.
-- **Protocolo:** endpoint compatível com OpenAI Chat Completions: `/v1/chat/completions`.
-- **Segredos:** token opcional do servidor guardado no armazenamento criptografado do Android. Não coloque chaves privadas no código ou no repositório.
-- **Privacidade:** as mensagens enviadas ao servidor são processadas pelo serviço remoto. Não use informações sensíveis sem compreender a política do servidor.
+- **IA:** Groq ou Gemini por endpoints oficiais compatíveis com Chat Completions.
+- **Memória:** histórico e memórias locais permanecem no aparelho; o contexto necessário à resposta é enviado ao provedor escolhido.
+- **Segredos:** chaves Groq e Gemini são armazenadas no cofre criptografado do Android. Não coloque chaves privadas no código, no APK ou no repositório.
+- **Privacidade:** as mensagens enviadas são processadas pelo provedor selecionado, conforme os termos e a política desse serviço.
 
 ## Configuração no APK
 
 Em Menu → Inteligência artificial e APIs:
 
-1. Informe a URL HTTPS completa do endpoint, por exemplo `https://seu-dominio.example/v1/chat/completions`.
-2. Informe o identificador do modelo que está ativo no servidor OpenJarvis.
-3. Informe o token Bearer somente se o servidor exigir.
-4. Salve e teste a conexão. O Android solicita confirmação explícita quando um novo servidor remoto é configurado.
+1. Escolha **Groq** ou **Gemini** em Cérebro principal.
+2. O aplicativo preenche o endpoint e o modelo inicial sugerido. O modelo pode ser alterado se o provedor não o disponibilizar para sua conta.
+3. Abra o cofre e salve a chave correspondente: Groq API Key ou Gemini API Key.
+4. Teste a conexão. O Android pede confirmação ao configurar um novo endpoint remoto.
 
-O endpoint e o modelo não são preenchidos com valores fictícios. O APK não funciona como assistente de IA até que exista um servidor real configurado.
+Endpoints padrão:
+- Groq: `https://api.groq.com/openai/v1/chat/completions`
+- Gemini: `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`
 
-## Servidor OpenJarvis
+Modelos iniciais sugeridos:
+- Groq: `openai/gpt-oss-120b`
+- Gemini: `gemini-3.8-flash`
 
-O servidor deve ser instalado em uma máquina ou serviço de hospedagem com recursos adequados para o modelo escolhido. O telefone não executa o modelo principal.
+A disponibilidade dos modelos, limites gratuitos e custos dependem do provedor e da conta. Não habilite faturamento nem contrate serviços sem autorização do responsável.
 
-A documentação oficial do OpenJarvis descreve a instalação, a configuração de um mecanismo de inferência e o servidor compatível:
+## Segurança
 
-- https://github.com/open-jarvis/OpenJarvis
-- https://open-jarvis.github.io/OpenJarvis/
-- Início rápido: https://open-jarvis.github.io/OpenJarvis/getting-started/quickstart/
-
-O comando de início documentado é `jarvis serve --port 8000`. Para acesso pelo APK fora da rede local, publique o serviço por HTTPS atrás de um proxy reverso e configure autenticação, limites de requisição e firewall. Não exponha diretamente uma porta de desenvolvimento à internet.
-
-**Ainda não há servidor hospedado neste repositório.** A criação do backend não cria automaticamente uma conta de hospedagem nem fornece domínio, modelo ou credenciais.
+- O APK não contém chaves de API embutidas.
+- As chaves são lidas no lado nativo e ficam no armazenamento criptografado do Android.
+- O endpoint remoto precisa usar HTTPS.
+- Nunca envie sua chave de API em mensagens, capturas de tela, arquivos públicos ou commits do GitHub.
+- A confirmação do endpoint ajuda a evitar que mensagens e chaves sejam enviadas a um servidor desconhecido.
 
 ## Compilar o APK
 
@@ -49,13 +51,14 @@ Saída: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Limitações conhecidas
 
-- O APK depende de internet e de um servidor OpenJarvis ativo para a IA principal.
-- O servidor deve oferecer o endpoint e o modelo selecionado; o app não instala nem hospeda modelos.
-- Voz em segundo plano, chamadas e controle total de outros aplicativos não são garantidos pelo Android.
+- A IA principal depende de internet e de uma chave válida no provedor escolhido.
+- A memória local não significa que a IA funciona sem internet.
+- Voz em segundo plano, chamadas e controle de outros aplicativos não são garantidos pelo Android.
 - WhatsApp continua limitado às integrações explicitamente permitidas pelo Android e pelo próprio WhatsApp.
 - Nenhum APK é considerado validado em aparelho real até passar por testes em um dispositivo Android.
 
+## Referências oficiais
 
-## Estado da compilação
-
-A automação instala explicitamente Android Platform 35, Build Tools 35.0.0 e Gradle 8.9 antes de gerar o APK Debug.
+- Groq OpenAI compatibility: https://console.groq.com/docs/openai
+- Groq API reference: https://console.groq.com/docs/api-reference
+- Gemini API: https://ai.google.dev/gemini-api/docs/openai
