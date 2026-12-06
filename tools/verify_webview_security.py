@@ -18,6 +18,8 @@ MEMORY_STORE = (ROOT / "app/src/main/java/com/gabriel/jarvis/JarvisMemoryStore.k
 MEMORY_POLICY = (ROOT / "app/src/main/java/com/gabriel/jarvis/MemoryFactsPolicy.kt").read_text(encoding="utf-8")
 MEMORY_POLICY_TEST = (ROOT / "app/src/test/java/com/gabriel/jarvis/MemoryFactsPolicyTest.kt").read_text(encoding="utf-8")
 ACTIONS = (ROOT / "app/src/main/java/com/gabriel/jarvis/Acoes.kt").read_text(encoding="utf-8")
+TOOL_POLICY = (ROOT / "app/src/main/java/com/gabriel/jarvis/ToolExecutionPolicy.kt").read_text(encoding="utf-8")
+TOOL_POLICY_TEST = (ROOT / "app/src/test/java/com/gabriel/jarvis/ToolExecutionPolicyTest.kt").read_text(encoding="utf-8")
 API_AUTH = (ROOT / "app/src/main/java/com/gabriel/jarvis/ApiAuthHeaders.kt").read_text(encoding="utf-8")
 API_AUTH_TEST = (ROOT / "app/src/test/java/com/gabriel/jarvis/ApiAuthHeadersTest.kt").read_text(encoding="utf-8")
 
@@ -162,5 +164,17 @@ assert 'android:usesCleartextTraffic="false"' in MANIFEST
 assert 'cleartextTrafficPermitted="false"' in NETWORK
 assert '<domain includeSubdomains="false">localhost</domain>' in NETWORK
 assert '<domain includeSubdomains="false">127.0.0.1</domain>' in NETWORK
+
+# Autorização de ferramentas: garantir que a política seja aplicada no executor real,
+# que propostas do modelo sejam negadas por padrão e que a confirmação seja testada.
+assert "if (!confirmada && Acoes.requerConfirmacao(acao, origemModelo))" in NUCLEO
+assert "System.currentTimeMillis() + prazoConfirmacaoMs" in NUCLEO
+assert "fun requiresConfirmation(action: String, proposedByModel: Boolean): Boolean" in TOOL_POLICY
+assert "if (proposedByModel) name !in modelSafeActions" in TOOL_POLICY
+assert "if (name.isEmpty()) return true" in TOOL_POLICY
+assert "modelProposalsForSideEffectsRequireConfirmation" in TOOL_POLICY_TEST
+assert "modelCanRunOnlyReadOnlyLowRiskActionsWithoutConfirmation" in TOOL_POLICY_TEST
+assert "blankActionAlwaysRequiresConfirmation" in TOOL_POLICY_TEST
+assert "directSensitiveActionsRequireConfirmation" in TOOL_POLICY_TEST
 
 print("WebView security static audit: OK")
