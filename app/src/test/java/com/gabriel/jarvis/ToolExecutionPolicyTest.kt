@@ -5,28 +5,35 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ToolExecutionPolicyTest {
-    @Test fun modelCanRunOnlyReadOnlyLowRiskActionsWithoutConfirmation() {
+    @Test fun readOnlyActionsDoNotRequireConfirmationFromEitherSource() {
         listOf("bateria", "hora", "data", "calcular", "status_codigo", "security_lab", "money_lab")
-            .forEach { assertFalse("$it should be low risk", ToolExecutionPolicy.requiresConfirmation(it, true)) }
+            .forEach { action ->
+                assertFalse("$action should be read-only", ToolExecutionPolicy.requiresConfirmation(action, true))
+                assertFalse("$action should be read-only", ToolExecutionPolicy.requiresConfirmation(action, false))
+            }
     }
 
-    @Test fun modelProposalsForSideEffectsRequireConfirmation() {
-        listOf("mensagem", "ligar", "abrir_site", "lanterna", "lembrar", "anotar", "abrir_app", "unknown")
-            .forEach { assertTrue("$it should require confirmation", ToolExecutionPolicy.requiresConfirmation(it, true)) }
-    }
-
-    @Test fun directSensitiveActionsRequireConfirmation() {
-        listOf("tocar", "digitar", "esquecer", "apagar_anotacoes", "organizar_downloads", "desfazer_organizacao")
-            .forEach { assertTrue("$it should require confirmation", ToolExecutionPolicy.requiresConfirmation(it, false)) }
-    }
-
-    @Test fun directOrdinaryCommandsKeepExistingBehavior() {
-        listOf("bateria", "hora", "lanterna", "volume", "mensagem")
-            .forEach { assertFalse("$it should keep direct-command behavior", ToolExecutionPolicy.requiresConfirmation(it, false)) }
+    @Test fun everyActionOutsideReadOnlyAllowlistRequiresConfirmation() {
+        listOf(
+            "mensagem", "ligar", "abrir_site", "lanterna", "volume", "alarme", "timer",
+            "navegar", "configuracoes", "lembrar", "esquecer", "anotar", "ler_anotacoes",
+            "apagar_anotacoes", "abrir_app", "pesquisar", "ler_tela", "tocar", "digitar",
+            "gerar_codigo", "criar_projeto", "auditar_projeto", "listar_projetos",
+            "organizar_downloads", "desfazer_organizacao", "trocar_voz", "personalidade",
+            "lembrete", "tocar_musica", "continuar_codigo", "parar_codigo", "unknown"
+        ).forEach { action ->
+            assertTrue("$action from model must require confirmation", ToolExecutionPolicy.requiresConfirmation(action, true))
+            assertTrue("$action direct must require confirmation", ToolExecutionPolicy.requiresConfirmation(action, false))
+        }
     }
 
     @Test fun blankActionAlwaysRequiresConfirmation() {
         assertTrue(ToolExecutionPolicy.requiresConfirmation("  ", true))
         assertTrue(ToolExecutionPolicy.requiresConfirmation("", false))
+    }
+
+    @Test fun actionNamesAreNormalized() {
+        assertFalse(ToolExecutionPolicy.requiresConfirmation(" HORA ", true))
+        assertTrue(ToolExecutionPolicy.requiresConfirmation(" MENSAGEM ", false))
     }
 }
