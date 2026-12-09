@@ -170,6 +170,8 @@ assert '<domain includeSubdomains="false">127.0.0.1</domain>' in NETWORK
 assert "if (!confirmada && Acoes.requerConfirmacao(acao, origemModelo))" in NUCLEO
 assert "System.currentTimeMillis() + prazoConfirmacaoMs" in NUCLEO
 assert "fun requiresConfirmation(action: String, proposedByModel: Boolean): Boolean" in TOOL_POLICY
+assert "return name !in readOnlyActions" in TOOL_POLICY, "Only the explicit read-only allowlist may bypass confirmation"
+assert "modelSafeActions" not in TOOL_POLICY, "Model origin must not create a broader execution allowlist"
 assert "if (proposedByModel) name !in modelSafeActions" in TOOL_POLICY
 assert "if (name.isEmpty()) return true" in TOOL_POLICY
 assert "modelProposalsForSideEffectsRequireConfirmation" in TOOL_POLICY_TEST
