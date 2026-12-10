@@ -217,20 +217,22 @@ class MainActivity : Activity() {
         parts.put(JSONObject().put("role", "user")
             .put("parts", JSONArray().put(JSONObject().put("text", message))))
         val body = JSONObject().put("contents", parts)
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$key"
-        val response = request(url, body.toString(), null)
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+        val response = request(url, body.toString(), null, key)
         return JSONObject(response).getJSONArray("candidates").getJSONObject(0)
             .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
     }
 
-    private fun request(url: String, body: String, authorization: String?): String {
+    private fun request(url: String, body: String, authorization: String?, geminiApiKey: String? = null): String {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
+            instanceFollowRedirects = false
             connectTimeout = 20000
             readTimeout = 45000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             if (authorization != null) setRequestProperty("Authorization", authorization)
+            if (geminiApiKey != null) setRequestProperty("x-goog-api-key", geminiApiKey)
         }
         try {
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
