@@ -48,22 +48,41 @@ class ApiServiceTests(unittest.TestCase):
         self.assertEqual(result["source"], "brapi")
 
     @patch("api_services.urllib.request.urlopen")
-    def test_http_error_exposes_provider_message_without_credentials(self, mocked):
+    def test_http_error_never_exposes_provider_body_or_url_credentials(self, mocked):
         import urllib.error
-        error_body = json.dumps({"error": {"message": "The model is not enabled for this project"}}).encode()
+        secret = "url-only-secret"
+        error_body = json.dumps({"error": {"message":
+            "Rejected request for key=" + secret + " and private payload"}}).encode()
         mocked.side_effect = urllib.error.HTTPError(
-            "https://example.test/api?key=secret-key", 403, "Forbidden",
+            "https://example.test/api?key=" + secret, 403, "Forbidden",
             {}, __import__("io").BytesIO(error_body)
         )
         with self.assertRaises(api_services.ApiServiceError) as caught:
-            api_services._request(
-                "https://example.test/api?key=secret-key",
-                headers={"Authorization": "Bearer secret-key"}
-            )
+            api_services._request("https://example.test/api?key=" + secret)
         message = str(caught.exception)
         self.assertIn("HTTP 403", message)
-        self.assertIn("model is not enabled", message)
-        self.assertNotIn("secret-key", message)
+        self.assertIn("Acesso negado", message)
+        self.assertNotIn(secret, message)
+        self.assertNotIn("private payload", message)
+        self.assertNotIn("Rejected request", message)
+
+    @patch("api_services.urllib.request.urlopen")
+    def test_http_error_does_not_expose_authorization_secret_or_malformed_body(self, mocked):
+        import urllib.error
+        secret = "header-only-secret"
+        mocked.side_effect = urllib.error.HTTPError(
+            "https://example.test/api", 401, "Unauthorized",
+            {}, __import__("io").BytesIO(("invalid response " + secret).encode())
+        )
+        with self.assertRaises(api_services.ApiServiceError) as caught:
+            api_services._request(
+                "https://example.test/api",
+                headers={"Authorization": "Bearer " + secret}
+            )
+        message = str(caught.exception)
+        self.assertIn("HTTP 401", message)
+        self.assertNotIn(secret, message)
+        self.assertNotIn("invalid response", message)
 
     @patch("api_services.urllib.request.urlopen")
     def test_groq_chat_sends_real_chat_completion_request(self, mocked):
