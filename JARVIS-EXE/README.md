@@ -126,6 +126,10 @@ O workflow do Windows executa testes unitários e empacota o EXE com PyInstaller
 O JARVIS EXE possui uma janela própria de navegação baseada em WebView2/Edge Chromium. Pesquisas, páginas, rotas do Maps e buscas de vídeos no YouTube são abertas nessa janela do JARVIS, sem enviar o usuário ao navegador padrão do Windows. O conteúdo de sites e vídeos depende da conexão, das políticas do site e do Microsoft Edge WebView2 Runtime instalado no Windows. O JARVIS não contorna paywalls, logins, DRM ou restrições dos sites. Para ações sensíveis (entrar em contas, enviar mensagens, publicar ou comprar), a implementação deve solicitar confirmação explícita e manter o usuário no controle.
 
 
+## Privacidade de erros das APIs
+
+Respostas de erro HTTP dos provedores nunca são exibidas nem registradas pelo cliente. O JARVIS mostra somente o código HTTP e uma orientação local padronizada em português. Isso evita que credenciais presentes em URLs (como parâmetros de Gemini/brapi), cabeçalhos ou dados enviados sejam repetidos em mensagens de erro. Os testes cobrem credenciais exclusivamente na URL, no cabeçalho e corpos de resposta malformados.
+
 ## Cofre de APIs — Windows
 - Configurações abre campos para Groq, Gemini, Tavily e brapi.
 - As credenciais são armazenadas pelo pacote `keyring` no Gerenciador de Credenciais do Windows; não são gravadas em `settings.json` nem no repositório.
