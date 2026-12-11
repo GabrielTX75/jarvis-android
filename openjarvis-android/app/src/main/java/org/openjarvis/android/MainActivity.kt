@@ -186,7 +186,7 @@ class MainActivity : Activity() {
             "Você é um assistente útil. Responda em português brasileiro, com clareza."))
         val saved = JSONArray(prefs.getString("history", "[]") ?: "[]")
         val start = maxOf(0, saved.length() - 10)
-        for (i in start until saved.length()) {
+        for (i in start until maxOf(start, saved.length() - 1)) {
             val item = saved.getJSONObject(i)
             val role = if (item.optString("role") == "Você") "user" else "assistant"
             history.put(JSONObject().put("role", role).put("content", item.optString("text")))
