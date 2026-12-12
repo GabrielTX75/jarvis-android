@@ -208,7 +208,9 @@ class MainActivity : Activity() {
         val saved = JSONArray(prefs.getString("history", "[]") ?: "[]")
         val parts = JSONArray()
         val start = maxOf(0, saved.length() - 10)
-        for (i in start until saved.length()) {
+        // sendMessage() persists the current user turn before this provider call.
+        // Exclude that final saved item here, then append it exactly once below.
+        for (i in start until maxOf(start, saved.length() - 1)) {
             val item = saved.getJSONObject(i)
             parts.put(JSONObject().put("role",
                 if (item.optString("role") == "Você") "user" else "model")
