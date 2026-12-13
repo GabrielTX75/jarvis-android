@@ -165,10 +165,14 @@ class MainActivity : Activity() {
         input.setText("")
         addBubble("Você", message)
         saveHistory("Você", message)
+        // Capture this turn's history before background work. Later sends must not
+        // mutate the context used by an already queued request.
+        val historySnapshot = prefs.getString("history", "[]") ?: "[]"
         status.text = "  •  PROCESSANDO"
         worker.execute {
             val answer = try {
-                if (provider == "Groq") callGroq(key, message) else callGemini(key, message)
+                if (provider == "Groq") callGroq(key, message, historySnapshot)
+                else callGemini(key, message, historySnapshot)
             } catch (e: Exception) {
                 "Falha na conexão: ${e.message ?: "erro desconhecido"}"
             }
@@ -180,11 +184,11 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun callGroq(key: String, message: String): String {
+    private fun callGroq(key: String, message: String, historyJson: String): String {
         val history = JSONArray()
         history.put(JSONObject().put("role", "system").put("content",
             "Você é um assistente útil. Responda em português brasileiro, com clareza."))
-        val saved = JSONArray(prefs.getString("history", "[]") ?: "[]")
+        val saved = JSONArray(historyJson)
         val start = maxOf(0, saved.length() - 10)
         for (i in start until maxOf(start, saved.length() - 1)) {
             val item = saved.getJSONObject(i)
@@ -204,8 +208,8 @@ class MainActivity : Activity() {
             .getJSONObject("message").getString("content")
     }
 
-    private fun callGemini(key: String, message: String): String {
-        val saved = JSONArray(prefs.getString("history", "[]") ?: "[]")
+    private fun callGemini(key: String, message: String, historyJson: String): String {
+        val saved = JSONArray(historyJson)
         val parts = JSONArray()
         val start = maxOf(0, saved.length() - 10)
         // sendMessage() persists the current user turn before this provider call.
