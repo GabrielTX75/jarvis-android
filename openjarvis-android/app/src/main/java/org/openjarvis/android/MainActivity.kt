@@ -155,13 +155,13 @@ class MainActivity : Activity() {
     private fun sendMessage() {
         val message = input.text.toString().trim()
         if (message.isEmpty()) return
-// Freeze the provider together with its key for this queued request.
+        // Freeze the provider together with its key for this queued request.
         // The UI may switch providers before the worker starts executing it.
         val selectedProvider = provider
         val keyName = if (selectedProvider == "Groq") "groq_key" else "gemini_key"
         val key = prefs.getString(keyName, "") ?: ""
         if (key.isBlank()) {
-            Toast.makeText(this, "Configure a chave de $provider nas configurações.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Configure a chave de $selectedProvider nas configurações.", Toast.LENGTH_LONG).show()
             showSettings()
             return
         }
