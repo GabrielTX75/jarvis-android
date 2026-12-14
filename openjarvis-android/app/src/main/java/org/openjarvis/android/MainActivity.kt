@@ -155,7 +155,10 @@ class MainActivity : Activity() {
     private fun sendMessage() {
         val message = input.text.toString().trim()
         if (message.isEmpty()) return
-        val keyName = if (provider == "Groq") "groq_key" else "gemini_key"
+// Freeze the provider together with its key for this queued request.
+        // The UI may switch providers before the worker starts executing it.
+        val selectedProvider = provider
+        val keyName = if (selectedProvider == "Groq") "groq_key" else "gemini_key"
         val key = prefs.getString(keyName, "") ?: ""
         if (key.isBlank()) {
             Toast.makeText(this, "Configure a chave de $provider nas configurações.", Toast.LENGTH_LONG).show()
@@ -171,7 +174,7 @@ class MainActivity : Activity() {
         status.text = "  •  PROCESSANDO"
         worker.execute {
             val answer = try {
-                if (provider == "Groq") callGroq(key, message, historySnapshot)
+                if (selectedProvider == "Groq") callGroq(key, message, historySnapshot)
                 else callGemini(key, message, historySnapshot)
             } catch (e: Exception) {
                 "Falha na conexão: ${e.message ?: "erro desconhecido"}"
