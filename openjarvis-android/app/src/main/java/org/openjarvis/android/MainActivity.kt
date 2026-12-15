@@ -27,6 +27,8 @@ class MainActivity : Activity() {
     private lateinit var transcript: LinearLayout
     private lateinit var input: EditText
     private lateinit var status: TextView
+    private lateinit var sendButton: Button
+    private var requestInFlight = false
     private var provider = "Groq"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,12 +111,12 @@ class MainActivity : Activity() {
                 text = provider.uppercase()
             }
         }
-        val send = Button(this).apply {
+        sendButton = Button(this).apply {
             text = "ENVIAR"
             setOnClickListener { sendMessage() }
         }
         actions.addView(providerButton, LinearLayout.LayoutParams(0, -2, 1f))
-        actions.addView(send, LinearLayout.LayoutParams(0, -2, 1f))
+        actions.addView(sendButton, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(actions)
         setContentView(root)
         addBubble("Sistema", "Adaptação Android experimental. Configure sua chave de API nas configurações.")
@@ -154,7 +156,9 @@ class MainActivity : Activity() {
 
     private fun sendMessage() {
         val message = input.text.toString().trim()
-        if (message.isEmpty()) return
+        if (message.isEmpty() || requestInFlight) return
+        // Keep one request active: the next turn then captures the completed
+        // assistant reply instead of a history snapshot taken too early.
         // Freeze the provider together with its key for this queued request.
         // The UI may switch providers before the worker starts executing it.
         val selectedProvider = provider
@@ -165,6 +169,8 @@ class MainActivity : Activity() {
             showSettings()
             return
         }
+        requestInFlight = true
+        sendButton.isEnabled = false
         input.setText("")
         addBubble("Você", message)
         saveHistory("Você", message)
@@ -180,9 +186,12 @@ class MainActivity : Activity() {
                 "Falha na conexão: ${e.message ?: "erro desconhecido"}"
             }
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 addBubble("OpenJarvis", answer)
                 saveHistory("OpenJarvis", answer)
                 status.text = "  •  PRONTO"
+                requestInFlight = false
+                sendButton.isEnabled = true
             }
         }
     }
